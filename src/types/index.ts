@@ -1,4 +1,4 @@
-// 八卦核心类型定义
+// Core I Ching types
 
 export type YaoValue = 6 | 7 | 8 | 9;
 
@@ -9,7 +9,7 @@ export interface Hexagram {
   symbol: string;
   upper_trigram: string;
   lower_trigram: string;
-  binary_code: string; // 6位，低位=初爻
+  binary_code: string;
   gua_ci: string;
   xiang_zhuan: string;
   keywords: string[];
@@ -18,7 +18,7 @@ export interface Hexagram {
 export interface HexagramReading {
   primaryHexagramId: number;
   resultHexagramId: number | null;
-  changingLines: number[]; // 1-6, 1=初爻
+  changingLines: number[];
   binaryCode: string;
   rawCastData: YaoValue[];
 }
@@ -47,4 +47,51 @@ export interface PurchaseState {
   paidToken: string | null;
   isLoading: boolean;
   isPurchasing: boolean;
+}
+
+// ─── Persistence types ────────────────────────────────────────────────────────
+
+export interface SavedReading {
+  id: string;
+  date: string;                   // ISO string
+  question: string;
+  hexagramId: number;
+  hexagramName: string;           // English name
+  hexagramSymbol: string;
+  resultHexagramId: number | null;
+  resultHexagramName: string | null;
+  changingLines: number[];
+  interpretation: string;
+  reflection: string;             // User's evening note
+  reflectionDate: string | null;
+}
+
+export interface UserProfile {
+  birthDate: string | null;       // YYYY-MM-DD
+  natalHexagramId: number | null;
+  notificationTime: string;       // "HH:MM" 24h
+  notificationsEnabled: boolean;
+  streak: number;
+  lastCheckInDate: string | null; // YYYY-MM-DD
+}
+
+export interface DailyOracleData {
+  date: string;                   // YYYY-MM-DD
+  hexagramId: number;
+  checkedIn: boolean;
+  quoteIndex: number;
+}
+
+// ─── Trigram types ────────────────────────────────────────────────────────────
+
+export interface Trigram {
+  name_zh: string;
+  name_en: string;
+  symbol: string;
+  element: string;
+  nature: string;
+  modern_analogy: string;
+  jungian: string;
+  description: string;
+  keywords: string[];
 }

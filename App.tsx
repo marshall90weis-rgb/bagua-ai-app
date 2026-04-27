@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { HomeScreen } from './src/screens/HomeScreen';
+import { AppNavigator } from './src/navigation/AppNavigator';
 import { configureRevenueCat } from './src/lib/purchases';
 
 export default function App() {
@@ -11,8 +12,10 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" backgroundColor="#0a0a0f" />
-      <HomeScreen />
+      <NavigationContainer>
+        <StatusBar style="light" backgroundColor="#0a0a0f" />
+        <AppNavigator />
+      </NavigationContainer>
     </SafeAreaProvider>
   );
 }

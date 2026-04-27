@@ -17,8 +17,9 @@
       "bundleIdentifier": "com.bagua.oracle",
       "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "此应用不使用摄像头",
-        "NSPhotoLibraryUsageDescription": "此应用不访问相册"
+        "NSCameraUsageDescription": "This app does not use the camera.",
+        "NSPhotoLibraryUsageDescription": "This app does not access your photo library.",
+        "NSUserNotificationUsageDescription": "Daily oracle reminders to bring ancient wisdom into your morning."
       }
     },
     "android": {
@@ -33,7 +34,9 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [],
+    "plugins": [
+      ["expo-notifications", { "icon": "./assets/icon.png", "color": "#C9A84C" }]
+    ],
     "extra": {
       "eas": {
         "projectId": "4dd05922-ab98-4073-b822-be59f149f694"
