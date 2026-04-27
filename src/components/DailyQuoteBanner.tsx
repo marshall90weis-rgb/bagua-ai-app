@@ -1,4 +1,3 @@
-// 每日名言横幅组件
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { DailyQuote } from '../types';
@@ -12,9 +11,10 @@ export function DailyQuoteBanner({ quote }: DailyQuoteBannerProps) {
     <View style={styles.container}>
       <Text style={styles.icon}>☯</Text>
       <View style={styles.content}>
-        <Text style={styles.quote}>「{quote.content}」</Text>
-        <Text style={styles.source}>{quote.source}</Text>
-        <Text style={styles.translation}>{quote.translation}</Text>
+        <Text style={styles.quote}>{quote.translation}</Text>
+        <Text style={styles.source}>
+          — {quote.source}
+        </Text>
       </View>
     </View>
   );
@@ -53,10 +53,5 @@ const styles = StyleSheet.create({
     color: '#888',
     marginBottom: 4,
     letterSpacing: 1,
-  },
-  translation: {
-    fontSize: 13,
-    color: '#a89880',
-    lineHeight: 20,
   },
 });
