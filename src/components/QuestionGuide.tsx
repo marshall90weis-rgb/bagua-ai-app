@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import type { QuestionCategory, QuestionTemplate } from '../types';
 
 const GOLD = '#C9A84C';
@@ -75,21 +76,33 @@ interface QuestionGuideProps {
 export function QuestionGuide({ onSelectCategory, visible }: QuestionGuideProps) {
   if (!visible) return null;
 
+  const handlePress = (category: QuestionCategory, label: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onSelectCategory(category);
+  };
+
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>What's on your mind?</Text>
+      <Text style={styles.heading} accessibilityRole="header">
+        What's on your mind?
+      </Text>
       <Text style={styles.subheading}>
         Choose a focus area — the oracle works best with a clear intention
       </Text>
-      <View style={styles.grid}>
+      <View style={styles.grid} accessibilityRole="list">
         {CATEGORIES.map((cat) => (
           <TouchableOpacity
             key={cat.category}
             style={styles.categoryCard}
-            onPress={() => onSelectCategory(cat.category)}
+            onPress={() => handlePress(cat.category, cat.label)}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`${cat.label} — tap to start a ${cat.category} reading`}
+            accessibilityHint={`Example: ${cat.examples[0]}`}
           >
-            <Text style={styles.emoji}>{cat.emoji}</Text>
+            <Text style={styles.emoji} accessibilityElementsHidden>
+              {cat.emoji}
+            </Text>
             <Text style={styles.label}>{cat.label}</Text>
           </TouchableOpacity>
         ))}
@@ -140,6 +153,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,
+    minHeight: 44,
   },
   emoji: {
     fontSize: 24,

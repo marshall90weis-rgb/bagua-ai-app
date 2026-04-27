@@ -8,7 +8,10 @@ interface HexagramDisplayProps {
   resultHexagram: Hexagram | null;
 }
 
-// 单爻线
+function getLineName(n: number): string {
+  return ['1st', '2nd', '3rd', '4th', '5th', '6th'][n - 1] ?? '';
+}
+
 function YaoLine({
   yaoValue,
   isChanging,
@@ -19,10 +22,17 @@ function YaoLine({
   lineNumber: number;
 }) {
   const isYang = yaoValue === 7 || yaoValue === 9;
+  const lineType = isYang ? 'unbroken yang line' : 'broken yin line';
+  const changingNote = isChanging ? ', changing' : '';
 
   return (
-    <View style={styles.yaoRow}>
-      <Text style={styles.lineLabel}>{getLineName(lineNumber)}</Text>
+    <View
+      style={styles.yaoRow}
+      accessibilityLabel={`${getLineName(lineNumber)} line: ${lineType}${changingNote}`}
+    >
+      <Text style={styles.lineLabel} accessibilityElementsHidden>
+        {getLineName(lineNumber)}
+      </Text>
       <View style={styles.lineContainer}>
         {isYang ? (
           <View style={styles.yangLine} />
@@ -34,14 +44,13 @@ function YaoLine({
           </View>
         )}
       </View>
-      {isChanging && <Text style={styles.changingMark}>○</Text>}
+      {isChanging && (
+        <Text style={styles.changingMark} accessibilityElementsHidden>
+          ○
+        </Text>
+      )}
     </View>
   );
-}
-
-function getLineName(n: number): string {
-  const names = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
-  return names[n - 1] ?? '';
 }
 
 export function HexagramDisplay({
@@ -52,50 +61,94 @@ export function HexagramDisplay({
   const { rawCastData, changingLines } = reading;
   const linesTopToBottom = [...rawCastData].reverse();
 
+  const judgmentText = primaryHexagram.gua_ci_en ?? primaryHexagram.gua_ci;
+  const imageText = primaryHexagram.xiang_zhuan_en ?? primaryHexagram.xiang_zhuan;
+
+  const hexagramAccessLabel =
+    `Hexagram ${primaryHexagram.id}: ${primaryHexagram.name_en}, ` +
+    `Chinese name ${primaryHexagram.name_zh}. ` +
+    `Upper trigram: ${primaryHexagram.upper_trigram}. ` +
+    `Lower trigram: ${primaryHexagram.lower_trigram}.` +
+    (changingLines.length > 0
+      ? ` Changing lines: ${changingLines.map(getLineName).join(', ')}.`
+      : ' No changing lines.');
+
   return (
     <View style={styles.container}>
       {/* 本卦 */}
-      <View style={styles.hexagramSection}>
-        <Text style={styles.hexagramSymbol}>{primaryHexagram.symbol}</Text>
+      <View
+        style={styles.hexagramSection}
+        accessibilityLabel={hexagramAccessLabel}
+      >
+        <Text style={styles.hexagramSymbol} accessibilityElementsHidden>
+          {primaryHexagram.symbol}
+        </Text>
         <Text style={styles.hexagramName}>{primaryHexagram.name_en}</Text>
         <Text style={styles.hexagramSubname}>
           {primaryHexagram.name_zh} · Hexagram {primaryHexagram.id}
         </Text>
+        <View style={styles.trigramRow}>
+          <Text style={styles.trigramLabel}>▲ {primaryHexagram.upper_trigram}</Text>
+          <Text style={styles.trigramDivider}>·</Text>
+          <Text style={styles.trigramLabel}>{primaryHexagram.lower_trigram} ▼</Text>
+        </View>
       </View>
 
       {/* 六爻线 */}
-      <View style={styles.linesContainer}>
-        {linesTopToBottom.map((yao, idx) => {
-          const lineNumber = 6 - idx;
-          const isChanging = changingLines.includes(lineNumber);
-          return (
-            <YaoLine
-              key={lineNumber}
-              yaoValue={yao}
-              isChanging={isChanging}
-              lineNumber={lineNumber}
-            />
-          );
-        })}
-      </View>
+      {rawCastData.length > 0 && (
+        <View
+          style={styles.linesContainer}
+          accessibilityLabel="Six lines of the hexagram"
+        >
+          {linesTopToBottom.map((yao, idx) => {
+            const lineNumber = 6 - idx;
+            const isChanging = changingLines.includes(lineNumber);
+            return (
+              <YaoLine
+                key={lineNumber}
+                yaoValue={yao}
+                isChanging={isChanging}
+                lineNumber={lineNumber}
+              />
+            );
+          })}
+        </View>
+      )}
 
       {/* 卦辞 */}
-      <View style={styles.guaCiContainer}>
+      <View
+        style={styles.guaCiContainer}
+        accessibilityLabel={`Judgment: ${judgmentText}`}
+      >
         <Text style={styles.guaCiLabel}>Judgment</Text>
-        <Text style={styles.guaCiText}>{primaryHexagram.gua_ci}</Text>
+        <Text style={styles.guaCiText}>{judgmentText}</Text>
+        {primaryHexagram.gua_ci_en && (
+          <Text style={styles.guaCiOriginal}>{primaryHexagram.gua_ci}</Text>
+        )}
       </View>
 
       {/* 象传 */}
-      <View style={styles.xiangContainer}>
+      <View
+        style={styles.xiangContainer}
+        accessibilityLabel={`Image: ${imageText}`}
+      >
         <Text style={styles.guaCiLabel}>Image</Text>
-        <Text style={styles.xiangText}>{primaryHexagram.xiang_zhuan}</Text>
+        <Text style={styles.xiangText}>{imageText}</Text>
+        {primaryHexagram.xiang_zhuan_en && (
+          <Text style={styles.xiangOriginal}>{primaryHexagram.xiang_zhuan}</Text>
+        )}
       </View>
 
       {/* 之卦 */}
       {resultHexagram && changingLines.length > 0 && (
-        <View style={styles.resultContainer}>
+        <View
+          style={styles.resultContainer}
+          accessibilityLabel={`Transforming to hexagram ${resultHexagram.id}: ${resultHexagram.name_en}, ${resultHexagram.name_zh}`}
+        >
           <Text style={styles.resultArrow}>↓ Transforming to</Text>
-          <Text style={styles.resultSymbol}>{resultHexagram.symbol}</Text>
+          <Text style={styles.resultSymbol} accessibilityElementsHidden>
+            {resultHexagram.symbol}
+          </Text>
           <Text style={styles.resultName}>
             {resultHexagram.name_en} ({resultHexagram.name_zh})
           </Text>
@@ -104,8 +157,8 @@ export function HexagramDisplay({
 
       {/* 变爻提示 */}
       {changingLines.length > 0 && (
-        <Text style={styles.changingNote}>
-          Changing: {changingLines.map((n) => getLineName(n)).join(', ')}
+        <Text style={styles.changingNote} accessibilityElementsHidden>
+          Changing: {changingLines.map(getLineName).join(', ')}
         </Text>
       )}
     </View>
@@ -140,6 +193,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: DIM,
     marginTop: 2,
+  },
+  trigramRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  trigramLabel: {
+    fontSize: 12,
+    color: 'rgba(201,168,76,0.6)',
+  },
+  trigramDivider: {
+    fontSize: 12,
+    color: DIM,
   },
   linesContainer: {
     width: 200,
@@ -208,6 +275,12 @@ const styles = StyleSheet.create({
     color: '#e0d5b8',
     lineHeight: 22,
   },
+  guaCiOriginal: {
+    fontSize: 12,
+    color: DIM,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
   xiangContainer: {
     width: '90%',
     marginTop: 8,
@@ -221,6 +294,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#a89880',
     lineHeight: 20,
+  },
+  xiangOriginal: {
+    fontSize: 11,
+    color: DIM,
+    marginTop: 4,
+    fontStyle: 'italic',
   },
   resultContainer: {
     alignItems: 'center',

@@ -8,13 +8,18 @@ interface DailyQuoteBannerProps {
 
 export function DailyQuoteBanner({ quote }: DailyQuoteBannerProps) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.icon}>☯</Text>
+    <View
+      style={styles.container}
+      accessibilityLabel={`Daily wisdom: "${quote.translation}" — ${quote.source}`}
+      accessibilityRole="text"
+    >
+      <Text style={styles.icon} accessibilityElementsHidden>
+        ☯
+      </Text>
       <View style={styles.content}>
         <Text style={styles.quote}>{quote.translation}</Text>
-        <Text style={styles.source}>
-          — {quote.source}
-        </Text>
+        <Text style={styles.source}>— {quote.source}</Text>
+        <Text style={styles.original}>{quote.content}</Text>
       </View>
     </View>
   );
@@ -53,5 +58,11 @@ const styles = StyleSheet.create({
     color: '#888',
     marginBottom: 4,
     letterSpacing: 1,
+  },
+  original: {
+    fontSize: 11,
+    color: 'rgba(201,168,76,0.4)',
+    fontStyle: 'italic',
+    lineHeight: 16,
   },
 });
