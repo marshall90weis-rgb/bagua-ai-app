@@ -1,4 +1,3 @@
-// 起卦按钮 - 带动画效果
 import React, { useRef, useEffect } from 'react';
 import {
   TouchableOpacity,
@@ -50,11 +49,11 @@ export function CastButton({ onPress, status, disabled }: CastButtonProps) {
 
   const getLabel = () => {
     switch (status) {
-      case 'casting': return '问卦中…';
-      case 'reading': return '解卦中…';
-      case 'done': return '再次起卦';
-      case 'error': return '重新起卦';
-      default: return '问卦';
+      case 'casting': return 'Casting...';
+      case 'reading': return 'Reading...';
+      case 'done':    return 'New Reading';
+      case 'error':   return 'Try Again';
+      default:        return 'Consult the Oracle';
     }
   };
 
@@ -86,16 +85,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 48,
     borderRadius: 8,
     alignItems: 'center',
-    minWidth: 160,
+    minWidth: 200,
   },
   buttonDisabled: {
     opacity: 0.7,
   },
   label: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#0a0a0f',
-    letterSpacing: 3,
+    letterSpacing: 1.5,
   },
   loadingRow: {
     flexDirection: 'row',

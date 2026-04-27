@@ -1,5 +1,4 @@
-// 主界面 - 起卦 + 六爻显示 + AI流式解卦 + IAP购买
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,7 +9,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
-  Animated,
 } from 'react-native';
 import type { ReadingState, PurchaseState } from '../types';
 import { castHexagram, getHexagramById } from '../lib/hexagram';
@@ -20,6 +18,7 @@ import { getDailyQuote } from '../lib/dailyQuotes';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
 import { DailyQuoteBanner } from '../components/DailyQuoteBanner';
+import { CoinCastAnimation } from '../components/CoinCastAnimation';
 
 const GOLD = '#C9A84C';
 const LIGHT_GOLD = '#E8C97A';
@@ -47,75 +46,27 @@ export function HomeScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const interpretRef = useRef('');
   const [displayedInterpret, setDisplayedInterpret] = useState('');
+  const pendingQuestionRef = useRef('');
+  const pendingTokenRef = useRef<string | null>(null);
   const dailyQuote = getDailyQuote();
 
-  // 流式文字更新
   const flushInterpretation = useCallback(() => {
     setDisplayedInterpret(interpretRef.current);
   }, []);
 
-  const handleCast = useCallback(async () => {
-    if (!question.trim()) {
-      Alert.alert('请先输入问题', '请告诉易经你想了解什么…');
-      return;
-    }
+  // Called by CoinCastAnimation when all 6 lines have been revealed
+  const handleCastAnimationComplete = useCallback(async () => {
+    setReadingState((prev) => ({ ...prev, status: 'reading' }));
 
-    // 重置状态，开始起卦
-    interpretRef.current = '';
-    setDisplayedInterpret('');
-    setReadingState((prev) => ({
-      ...prev,
-      status: 'casting',
-      question: question.trim(),
-      reading: null,
-      primaryHexagram: null,
-      resultHexagram: null,
-      interpretation: '',
-      errorMessage: '',
-    }));
-
-    // 本地起卦（随机，不等API）
-    await new Promise((r) => setTimeout(r, 800)); // 模拟铜钱翻转动画感
-
-    const reading = castHexagram();
-    const primary = getHexagramById(reading.primaryHexagramId);
-    const result = reading.resultHexagramId
-      ? getHexagramById(reading.resultHexagramId)
-      : null;
-
-    if (!primary) {
-      setReadingState((prev) => ({
-        ...prev,
-        status: 'error',
-        errorMessage: '起卦失败，请重试',
-      }));
-      return;
-    }
-
-    setReadingState((prev) => ({
-      ...prev,
-      status: 'reading',
-      reading,
-      primaryHexagram: primary,
-      resultHexagram: result ?? null,
-    }));
-
-    // 滚动到卦象位置
     setTimeout(() => {
       scrollRef.current?.scrollTo({ y: 300, animated: true });
     }, 300);
 
-    // 调用 AI 解卦
-    const token = purchaseState.hasPaidToken ? purchaseState.paidToken : null;
-
-    await generateReading(question.trim(), token, {
-      onHexagram: (_hexReading) => {
-        // 后端卦象数据（我们已经用本地起卦，这里忽略或用于校验）
-      },
+    await generateReading(pendingQuestionRef.current, pendingTokenRef.current, {
+      onHexagram: () => {},
       onText: (chunk) => {
         interpretRef.current += chunk;
         flushInterpretation();
-        // 自动滚动到底部
         scrollRef.current?.scrollToEnd({ animated: false });
       },
       onDone: () => {
@@ -124,18 +75,13 @@ export function HomeScreen() {
           status: 'done',
           interpretation: interpretRef.current,
         }));
-        // 用完付费token后清除
-        if (purchaseState.hasPaidToken) {
-          setPurchaseState((prev) => ({
-            ...prev,
-            hasPaidToken: false,
-            paidToken: null,
-          }));
+        if (pendingTokenRef.current) {
+          setPurchaseState((prev) => ({ ...prev, hasPaidToken: false, paidToken: null }));
+          pendingTokenRef.current = null;
         }
       },
       onError: (message) => {
         if (message === 'QUOTA_EXCEEDED') {
-          // 免费次数用完，触发购买流程
           handleQuotaExceeded();
         } else {
           setReadingState((prev) => ({
@@ -146,52 +92,89 @@ export function HomeScreen() {
         }
       },
     });
+  }, [flushInterpretation]);
+
+  const handleCast = useCallback(() => {
+    if (!question.trim()) {
+      Alert.alert('No question yet', 'Ask the oracle what is on your mind…');
+      return;
+    }
+
+    // Generate cast data immediately so the animation can use actual results
+    const reading = castHexagram();
+    const primary = getHexagramById(reading.primaryHexagramId);
+    const result = reading.resultHexagramId
+      ? getHexagramById(reading.resultHexagramId)
+      : null;
+
+    if (!primary) {
+      setReadingState((prev) => ({
+        ...prev,
+        status: 'error',
+        errorMessage: 'The oracle could not be reached. Please try again.',
+      }));
+      return;
+    }
+
+    // Store for the async AI call that happens after animation
+    pendingQuestionRef.current = question.trim();
+    pendingTokenRef.current = purchaseState.hasPaidToken ? purchaseState.paidToken : null;
+
+    interpretRef.current = '';
+    setDisplayedInterpret('');
+    setReadingState({
+      status: 'casting',
+      question: question.trim(),
+      reading,
+      primaryHexagram: primary,
+      resultHexagram: result ?? null,
+      interpretation: '',
+      errorMessage: '',
+    });
   }, [question, purchaseState.hasPaidToken, purchaseState.paidToken]);
 
   const handleQuotaExceeded = useCallback(() => {
     Alert.alert(
-      '今日免费次数已用完',
-      '购买单次解卦仅需 ¥14，获得深度AI解读',
+      'Daily readings used',
+      'Unlock unlimited readings for $4.99 / month, or purchase a single deep reading for $1.99.',
       [
-        { text: '暂时不用', style: 'cancel', onPress: () => {
-          setReadingState((prev) => ({
-            ...prev,
-            status: 'error',
-            errorMessage: '今日免费次数已用完，可购买单次解卦继续',
-          }));
-        }},
-        { text: '购买解卦 ¥14', style: 'default', onPress: handlePurchase },
+        {
+          text: 'Not now',
+          style: 'cancel',
+          onPress: () => {
+            setReadingState((prev) => ({
+              ...prev,
+              status: 'error',
+              errorMessage: 'You have used all free readings for today. Upgrade to continue.',
+            }));
+          },
+        },
+        { text: 'Unlock Reading  $1.99', style: 'default', onPress: handlePurchase },
       ]
     );
   }, []);
 
   const handlePurchase = useCallback(async () => {
     setPurchaseState((prev) => ({ ...prev, isPurchasing: true }));
-
     const result = await purchaseReading();
-
     setPurchaseState((prev) => ({ ...prev, isPurchasing: false }));
 
     if (result.success && result.token) {
-      setPurchaseState((prev) => ({
-        ...prev,
-        hasPaidToken: true,
-        paidToken: result.token!,
-      }));
-      Alert.alert('购买成功', '正在为您解卦…', [
-        { text: '继续', onPress: () => handleCast() },
+      setPurchaseState((prev) => ({ ...prev, hasPaidToken: true, paidToken: result.token! }));
+      Alert.alert('Purchase successful', 'The oracle is ready for your question.', [
+        { text: 'Continue', onPress: () => handleCast() },
       ]);
     } else if (result.error !== 'USER_CANCELLED') {
-      Alert.alert('购买失败', result.error ?? '请稍后重试');
+      Alert.alert('Purchase failed', result.error ?? 'Please try again later.');
     }
   }, [handleCast]);
 
   const handleRestore = useCallback(async () => {
     const info = await restorePurchases();
     if (info) {
-      Alert.alert('恢复成功', '您的购买记录已恢复');
+      Alert.alert('Restored', 'Your purchase history has been restored.');
     } else {
-      Alert.alert('无可恢复的购买记录');
+      Alert.alert('Nothing to restore', 'No previous purchases were found.');
     }
   }, []);
 
@@ -225,41 +208,44 @@ export function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* 顶部标题 */}
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>易 经</Text>
-          <Text style={styles.subtitle}>问苍穹，听天命</Text>
+          <Text style={styles.title}>I  CHING</Text>
+          <Text style={styles.titleChinese}>易经</Text>
+          <Text style={styles.subtitle}>The Book of Changes · 3,000 Years of Wisdom</Text>
         </View>
 
-        {/* 每日名言 */}
+        {/* Daily wisdom */}
         <DailyQuoteBanner quote={dailyQuote} />
 
-        {/* 提问区 */}
+        {/* Question input */}
         {(readingState.status === 'idle' || readingState.status === 'error') && (
           <View style={styles.questionSection}>
-            <Text style={styles.questionLabel}>请将心中之问，诉诸天地</Text>
+            <Text style={styles.questionLabel}>
+              Ask your question. Speak it to the oracle.
+            </Text>
             <TextInput
               style={styles.questionInput}
               value={question}
               onChangeText={setQuestion}
-              placeholder="例：此事是否可行？近期事业如何？"
-              placeholderTextColor="#444"
+              placeholder="e.g. Should I take this opportunity? What does this relationship need?"
+              placeholderTextColor="#3a3a3a"
               multiline
               maxLength={200}
               editable={!isActive}
             />
-            <Text style={styles.charCount}>{question.length}/200</Text>
+            <Text style={styles.charCount}>{question.length} / 200</Text>
           </View>
         )}
 
-        {/* 错误提示 */}
+        {/* Error message */}
         {readingState.status === 'error' && readingState.errorMessage && (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{readingState.errorMessage}</Text>
           </View>
         )}
 
-        {/* 起卦按钮 */}
+        {/* Cast button */}
         {(readingState.status === 'idle' || readingState.status === 'error') && (
           <View style={styles.buttonRow}>
             <CastButton
@@ -270,27 +256,27 @@ export function HomeScreen() {
           </View>
         )}
 
-        {/* 问卦进行中：显示问题 */}
+        {/* Question display during active reading */}
         {isActive && (
           <View style={styles.questionDisplay}>
-            <Text style={styles.questionDisplayLabel}>所问之事</Text>
-            <Text style={styles.questionDisplayText}>「{readingState.question}」</Text>
+            <Text style={styles.questionDisplayLabel}>YOUR QUESTION</Text>
+            <Text style={styles.questionDisplayText}>"{readingState.question}"</Text>
           </View>
         )}
 
-        {/* 起卦动画占位 */}
-        {readingState.status === 'casting' && (
-          <View style={styles.castingContainer}>
-            <Text style={styles.castingIcon}>☯</Text>
-            <Text style={styles.castingText}>铜钱飞舞，天机显现…</Text>
-          </View>
+        {/* Coin cast animation (casting phase) */}
+        {readingState.status === 'casting' && readingState.reading && (
+          <CoinCastAnimation
+            castData={readingState.reading.rawCastData}
+            changingLines={readingState.reading.changingLines}
+            onComplete={handleCastAnimationComplete}
+          />
         )}
 
-        {/* 卦象显示 */}
+        {/* Hexagram display (reading + done phases) */}
         {readingState.reading &&
           readingState.primaryHexagram &&
-          (readingState.status === 'reading' ||
-            readingState.status === 'done') && (
+          (readingState.status === 'reading' || readingState.status === 'done') && (
             <View style={styles.hexagramCard}>
               <HexagramDisplay
                 reading={readingState.reading}
@@ -300,12 +286,10 @@ export function HomeScreen() {
             </View>
           )}
 
-        {/* AI解卦文字（流式） */}
+        {/* Streaming AI interpretation */}
         {(displayedInterpret || readingState.status === 'reading') && (
           <View style={styles.interpretationCard}>
-            <Text style={styles.interpretationLabel}>
-              ✦ 易 解 ✦
-            </Text>
+            <Text style={styles.interpretationLabel}>✦  THE ORACLE SPEAKS  ✦</Text>
             <Text style={styles.interpretationText}>
               {displayedInterpret}
               {readingState.status === 'reading' && (
@@ -315,29 +299,18 @@ export function HomeScreen() {
           </View>
         )}
 
-        {/* 完成后的操作按钮 */}
+        {/* Done actions */}
         {readingState.status === 'done' && (
           <View style={styles.doneActions}>
             <TouchableOpacity style={styles.againButton} onPress={handleReset}>
-              <Text style={styles.againButtonText}>再问一卦</Text>
+              <Text style={styles.againButtonText}>New Reading</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.restoreButton}
-              onPress={handleRestore}
-            >
-              <Text style={styles.restoreButtonText}>恢复购买</Text>
+            <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
+              <Text style={styles.restoreButtonText}>Restore Purchases</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* 进行中时的重置 */}
-        {isActive && (
-          <View style={styles.buttonRow}>
-            <CastButton onPress={handleCast} status={readingState.status} />
-          </View>
-        )}
-
-        {/* 底部留白 */}
         <View style={{ height: 60 }} />
       </ScrollView>
     </KeyboardAvoidingView>
@@ -362,16 +335,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   title: {
-    fontSize: 42,
+    fontSize: 38,
     fontWeight: '300',
     color: GOLD,
-    letterSpacing: 16,
-    marginBottom: 4,
+    letterSpacing: 14,
+    marginBottom: 2,
+  },
+  titleChinese: {
+    fontSize: 16,
+    color: 'rgba(201,168,76,0.5)',
+    letterSpacing: 8,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 13,
-    color: '#666',
-    letterSpacing: 4,
+    fontSize: 11,
+    color: '#555',
+    letterSpacing: 1,
+    textAlign: 'center',
   },
   questionSection: {
     marginHorizontal: 16,
@@ -380,9 +360,10 @@ const styles = StyleSheet.create({
   questionLabel: {
     fontSize: 12,
     color: '#666',
-    letterSpacing: 2,
+    letterSpacing: 1,
     marginBottom: 10,
     textAlign: 'center',
+    fontStyle: 'italic',
   },
   questionInput: {
     backgroundColor: 'rgba(255,255,255,0.04)',
@@ -398,7 +379,7 @@ const styles = StyleSheet.create({
   },
   charCount: {
     fontSize: 11,
-    color: '#444',
+    color: '#333',
     textAlign: 'right',
     marginTop: 4,
   },
@@ -427,30 +408,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   questionDisplayLabel: {
-    fontSize: 10,
-    color: '#555',
-    letterSpacing: 2,
-    marginBottom: 6,
+    fontSize: 9,
+    color: '#444',
+    letterSpacing: 3,
+    marginBottom: 8,
   },
   questionDisplayText: {
-    fontSize: 16,
+    fontSize: 15,
     color: LIGHT_GOLD,
     textAlign: 'center',
     lineHeight: 26,
-  },
-  castingContainer: {
-    alignItems: 'center',
-    paddingVertical: 32,
-  },
-  castingIcon: {
-    fontSize: 48,
-    color: GOLD,
-    marginBottom: 12,
-  },
-  castingText: {
-    fontSize: 14,
-    color: '#888',
-    letterSpacing: 2,
+    fontStyle: 'italic',
   },
   hexagramCard: {
     marginHorizontal: 16,
@@ -472,16 +440,16 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   interpretationLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: GOLD,
-    letterSpacing: 4,
+    letterSpacing: 3,
     textAlign: 'center',
     marginBottom: 14,
   },
   interpretationText: {
     fontSize: 15,
     color: '#d4c9a8',
-    lineHeight: 26,
+    lineHeight: 28,
   },
   cursor: {
     color: GOLD,
@@ -496,16 +464,16 @@ const styles = StyleSheet.create({
   againButton: {
     backgroundColor: GOLD,
     paddingVertical: 14,
-    paddingHorizontal: 40,
+    paddingHorizontal: 48,
     borderRadius: 8,
-    minWidth: 160,
+    minWidth: 200,
     alignItems: 'center',
   },
   againButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#0a0a0f',
-    letterSpacing: 3,
+    letterSpacing: 2,
   },
   restoreButton: {
     paddingVertical: 8,
@@ -513,8 +481,8 @@ const styles = StyleSheet.create({
   },
   restoreButtonText: {
     fontSize: 12,
-    color: '#555',
-    letterSpacing: 1,
+    color: '#444',
+    letterSpacing: 0.5,
     textDecorationLine: 'underline',
   },
 });

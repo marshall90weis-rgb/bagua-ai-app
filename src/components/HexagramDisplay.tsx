@@ -1,6 +1,5 @@
-// 六爻卦象显示组件
 import React from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import type { HexagramReading, Hexagram, YaoValue } from '../types';
 
 interface HexagramDisplayProps {
@@ -9,7 +8,6 @@ interface HexagramDisplayProps {
   resultHexagram: Hexagram | null;
 }
 
-// 单爻线渲染
 function YaoLine({
   yaoValue,
   isChanging,
@@ -19,17 +17,15 @@ function YaoLine({
   isChanging: boolean;
   lineNumber: number;
 }) {
-  const isYang = yaoValue === 7 || yaoValue === 9; // 阳爻
+  const isYang = yaoValue === 7 || yaoValue === 9;
 
   return (
     <View style={styles.yaoRow}>
-      <Text style={styles.lineLabel}>{getLineName(lineNumber)}</Text>
+      <Text style={styles.lineLabel}>{lineNumber}</Text>
       <View style={styles.lineContainer}>
         {isYang ? (
-          // 阳爻：整条实线
           <View style={styles.yangLine} />
         ) : (
-          // 阴爻：两段断线
           <View style={styles.yinContainer}>
             <View style={styles.yinSegment} />
             <View style={styles.yinGap} />
@@ -37,16 +33,9 @@ function YaoLine({
           </View>
         )}
       </View>
-      {isChanging && (
-        <Text style={styles.changingMark}>○</Text>
-      )}
+      {isChanging && <Text style={styles.changingMark}>○</Text>}
     </View>
   );
-}
-
-function getLineName(n: number): string {
-  const names = ['初', '二', '三', '四', '五', '上'];
-  return names[n - 1] ?? '';
 }
 
 export function HexagramDisplay({
@@ -55,23 +44,28 @@ export function HexagramDisplay({
   resultHexagram,
 }: HexagramDisplayProps) {
   const { rawCastData, changingLines } = reading;
-
-  // 六爻从上（第6爻）到下（初爻）显示
   const linesTopToBottom = [...rawCastData].reverse();
+
+  const changingLineNames = changingLines
+    .map((n) => {
+      const suffixes = ['th', 'st', 'nd', 'rd', 'th', 'th'];
+      return `${n}${suffixes[n] ?? 'th'}`;
+    })
+    .join(', ');
 
   return (
     <View style={styles.container}>
-      {/* 本卦 */}
+      {/* Primary hexagram header */}
       <View style={styles.hexagramSection}>
         <Text style={styles.hexagramSymbol}>{primaryHexagram.symbol}</Text>
-        <Text style={styles.hexagramName}>{primaryHexagram.name_zh}卦</Text>
-        <Text style={styles.hexagramSubname}>{primaryHexagram.name_en}</Text>
+        <Text style={styles.hexagramName}>{primaryHexagram.name_en}</Text>
+        <Text style={styles.hexagramSubname}>{primaryHexagram.name_zh}</Text>
       </View>
 
-      {/* 六爻线（上爻→初爻） */}
+      {/* Six lines (top line → bottom line) */}
       <View style={styles.linesContainer}>
         {linesTopToBottom.map((yao, idx) => {
-          const lineNumber = 6 - idx; // 从上往下：6,5,4,3,2,1
+          const lineNumber = 6 - idx;
           const isChanging = changingLines.includes(lineNumber);
           return (
             <YaoLine
@@ -84,33 +78,35 @@ export function HexagramDisplay({
         })}
       </View>
 
-      {/* 卦辞 */}
+      {/* Judgment */}
       <View style={styles.guaCiContainer}>
-        <Text style={styles.guaCiLabel}>卦辞</Text>
+        <Text style={styles.sectionLabel}>JUDGMENT</Text>
         <Text style={styles.guaCiText}>{primaryHexagram.gua_ci}</Text>
       </View>
 
-      {/* 象传 */}
+      {/* The Image */}
       <View style={styles.xiangContainer}>
-        <Text style={styles.guaCiLabel}>象传</Text>
+        <Text style={styles.sectionLabel}>THE IMAGE</Text>
         <Text style={styles.xiangText}>{primaryHexagram.xiang_zhuan}</Text>
       </View>
 
-      {/* 之卦 */}
+      {/* Resulting hexagram after changing lines */}
       {resultHexagram && changingLines.length > 0 && (
         <View style={styles.resultContainer}>
-          <Text style={styles.resultArrow}>↓ 变卦</Text>
+          <Text style={styles.resultArrow}>↓ Transforms Into</Text>
           <Text style={styles.resultSymbol}>{resultHexagram.symbol}</Text>
           <Text style={styles.resultName}>
-            {resultHexagram.name_zh}卦（{resultHexagram.name_en}）
+            {resultHexagram.name_en}
+            {'  '}
+            <Text style={styles.resultNameZh}>{resultHexagram.name_zh}</Text>
           </Text>
         </View>
       )}
 
-      {/* 变爻提示 */}
+      {/* Changing lines note */}
       {changingLines.length > 0 && (
         <Text style={styles.changingNote}>
-          动爻：{changingLines.map((n) => getLineName(n) + '爻').join('、')}
+          Changing {changingLines.length === 1 ? 'Line' : 'Lines'}: {changingLineNames}
         </Text>
       )}
     </View>
@@ -136,16 +132,16 @@ const styles = StyleSheet.create({
     lineHeight: 60,
   },
   hexagramName: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
     color: LIGHT_GOLD,
     marginTop: 4,
+    textAlign: 'center',
   },
   hexagramSubname: {
-    fontSize: 12,
+    fontSize: 13,
     color: DIM,
     marginTop: 2,
-    fontStyle: 'italic',
   },
   linesContainer: {
     width: 200,
@@ -157,8 +153,8 @@ const styles = StyleSheet.create({
     marginVertical: 5,
   },
   lineLabel: {
-    width: 24,
-    fontSize: 11,
+    width: 20,
+    fontSize: 10,
     color: DIM,
     textAlign: 'center',
   },
@@ -202,17 +198,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(201,168,76,0.06)',
     borderRadius: 4,
   },
-  guaCiLabel: {
-    fontSize: 10,
-    color: DIM,
-    marginBottom: 4,
-    letterSpacing: 2,
-  },
-  guaCiText: {
-    fontSize: 14,
-    color: '#e0d5b8',
-    lineHeight: 22,
-  },
   xiangContainer: {
     width: '90%',
     marginTop: 8,
@@ -221,6 +206,17 @@ const styles = StyleSheet.create({
     borderLeftColor: 'rgba(201,168,76,0.4)',
     backgroundColor: 'rgba(201,168,76,0.03)',
     borderRadius: 4,
+  },
+  sectionLabel: {
+    fontSize: 9,
+    color: DIM,
+    marginBottom: 5,
+    letterSpacing: 2,
+  },
+  guaCiText: {
+    fontSize: 14,
+    color: '#e0d5b8',
+    lineHeight: 22,
   },
   xiangText: {
     fontSize: 13,
@@ -237,9 +233,10 @@ const styles = StyleSheet.create({
     width: '90%',
   },
   resultArrow: {
-    fontSize: 12,
+    fontSize: 11,
     color: DIM,
-    marginBottom: 4,
+    marginBottom: 6,
+    letterSpacing: 1,
   },
   resultSymbol: {
     fontSize: 36,
@@ -250,10 +247,14 @@ const styles = StyleSheet.create({
     color: '#a89880',
     marginTop: 4,
   },
+  resultNameZh: {
+    fontSize: 13,
+    color: DIM,
+  },
   changingNote: {
     fontSize: 11,
     color: DIM,
     marginTop: 8,
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
 });

@@ -38,6 +38,8 @@ export interface DailyQuote {
   content: string;
   source: string;
   translation: string;
+  source_en: string;
+  translation_en: string;
 }
 
 export interface PurchaseState {
