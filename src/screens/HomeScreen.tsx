@@ -11,12 +11,13 @@ import {
   Platform,
   TouchableOpacity,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import type { ReadingState, PurchaseState, QuestionCategory, ReadingHistoryItem } from '../types';
 import { castHexagram, getHexagramById } from '../lib/hexagram';
 import { generateReading } from '../lib/api';
 import { purchaseReading, restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
-import { saveReading } from '../lib/storage';
+import { generateId, saveReading } from '../lib/storage';
 import { captureAndShare } from '../lib/sharing';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
@@ -50,6 +51,7 @@ export function HomeScreen() {
   });
   const [selectedCategory, setSelectedCategory] = useState<QuestionCategory | null>(null);
   const [showGuide, setShowGuide] = useState(true);
+  const [isOfflineCache, setIsOfflineCache] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
   const shareCardRef = useRef<RNView>(null);
@@ -63,6 +65,7 @@ export function HomeScreen() {
   }, []);
 
   const handleCategorySelect = useCallback((category: QuestionCategory) => {
+    Haptics.selectionAsync();
     setSelectedCategory(category);
     setShowGuide(false);
     const example = getExampleForCategory(category);
@@ -73,7 +76,7 @@ export function HomeScreen() {
     (state: ReadingState) => {
       if (!state.primaryHexagram) return;
       const item: ReadingHistoryItem = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id: generateId(),
         date: new Date().toISOString(),
         question: state.question,
         category: selectedCategory,
@@ -97,6 +100,7 @@ export function HomeScreen() {
 
     currentQuestionRef.current = question.trim();
     setShowGuide(false);
+    setIsOfflineCache(false);
     interpretRef.current = '';
     setDisplayedInterpret('');
 
@@ -110,9 +114,6 @@ export function HomeScreen() {
       interpretation: '',
       errorMessage: '',
     }));
-
-    // 投币动画由 CoinAnimation 组件处理，这里给 800ms 的基础等待
-    // 实际动画约 2.5 秒，onComplete 回调触发真正的起卦
   }, [question]);
 
   const handleCoinAnimationComplete = useCallback(async () => {
@@ -125,6 +126,7 @@ export function HomeScreen() {
       : null;
 
     if (!primary) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setReadingState((prev) => ({
         ...prev,
         status: 'error',
@@ -155,6 +157,7 @@ export function HomeScreen() {
         scrollRef.current?.scrollToEnd({ animated: false });
       },
       onDone: () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setReadingState((prev) => {
           const updated = {
             ...prev,
@@ -176,12 +179,36 @@ export function HomeScreen() {
         if (message === 'QUOTA_EXCEEDED') {
           handleQuotaExceeded();
         } else {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
           setReadingState((prev) => ({
             ...prev,
             status: 'error',
             errorMessage: message,
           }));
         }
+      },
+      onOfflineCache: (interpretation, hexagramId) => {
+        // Serve cached reading when offline
+        const cachedHex = getHexagramById(hexagramId);
+        if (!cachedHex) return;
+        setIsOfflineCache(true);
+        interpretRef.current = interpretation;
+        flushInterpretation();
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        setReadingState((prev) => ({
+          ...prev,
+          status: 'done',
+          reading: {
+            primaryHexagramId: hexagramId,
+            resultHexagramId: null,
+            changingLines: [],
+            binaryCode: cachedHex.binary_code,
+            rawCastData: [],
+          },
+          primaryHexagram: cachedHex,
+          resultHexagram: null,
+          interpretation,
+        }));
       },
     });
   }, [purchaseState.hasPaidToken, purchaseState.paidToken, saveToHistory]);
@@ -199,7 +226,7 @@ export function HomeScreen() {
               ...prev,
               status: 'error',
               errorMessage:
-                'You\'ve used your free reading for today. Premium unlocks unlimited insights.',
+                "You've used your free reading for today. Premium unlocks unlimited insights.",
             }));
           },
         },
@@ -214,6 +241,7 @@ export function HomeScreen() {
     setPurchaseState((prev) => ({ ...prev, isPurchasing: false }));
 
     if (result.success && result.token) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setPurchaseState((prev) => ({
         ...prev,
         hasPaidToken: true,
@@ -237,6 +265,7 @@ export function HomeScreen() {
   }, []);
 
   const handleReset = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setReadingState({
       status: 'idle',
       question: '',
@@ -251,6 +280,7 @@ export function HomeScreen() {
     setQuestion('');
     setSelectedCategory(null);
     setShowGuide(true);
+    setIsOfflineCache(false);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, []);
 
@@ -289,7 +319,13 @@ export function HomeScreen() {
 
         {/* 顶部标题 */}
         <View style={styles.header}>
-          <Text style={styles.title}>I Ching</Text>
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            accessibilityLabel="I Ching Oracle"
+          >
+            I Ching
+          </Text>
           <Text style={styles.subtitle}>Ask the universe. Listen within.</Text>
         </View>
 
@@ -325,12 +361,18 @@ export function HomeScreen() {
               multiline
               maxLength={300}
               editable={!isActive}
+              accessibilityLabel="Enter your question for the oracle"
+              accessibilityHint="Type the question you want to ask, up to 300 characters"
             />
-            <Text style={styles.charCount}>{question.length}/300</Text>
+            <Text style={styles.charCount} accessibilityLabel={`${question.length} of 300 characters`}>
+              {question.length}/300
+            </Text>
             {!selectedCategory && showGuide && (
               <TouchableOpacity
                 style={styles.backToGuide}
                 onPress={() => setShowGuide(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a focus area"
               >
                 <Text style={styles.backToGuideText}>← Choose a focus area</Text>
               </TouchableOpacity>
@@ -340,7 +382,11 @@ export function HomeScreen() {
 
         {/* 错误提示 */}
         {readingState.status === 'error' && readingState.errorMessage && (
-          <View style={styles.errorBox}>
+          <View
+            style={styles.errorBox}
+            accessibilityRole="alert"
+            accessibilityLabel={readingState.errorMessage}
+          >
             <Text style={styles.errorText}>{readingState.errorMessage}</Text>
           </View>
         )}
@@ -389,8 +435,13 @@ export function HomeScreen() {
         {/* AI解卦文字 */}
         {(displayedInterpret || readingState.status === 'reading') && (
           <View style={styles.interpretationCard}>
-            <Text style={styles.interpretationLabel}>✦ Oracle Reading ✦</Text>
-            <Text style={styles.interpretationText}>
+            <Text style={styles.interpretationLabel}>
+              {isOfflineCache ? '✦ Cached Reading ✦' : '✦ Oracle Reading ✦'}
+            </Text>
+            {isOfflineCache && (
+              <Text style={styles.offlineBadge}>Offline — showing saved reading</Text>
+            )}
+            <Text style={styles.interpretationText} accessibilityLabel="Oracle interpretation">
               {displayedInterpret}
               {readingState.status === 'reading' && (
                 <Text style={styles.cursor}>▋</Text>
@@ -402,13 +453,28 @@ export function HomeScreen() {
         {/* 完成后的操作 */}
         {readingState.status === 'done' && (
           <View style={styles.doneActions}>
-            <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
+            <TouchableOpacity
+              style={styles.shareButton}
+              onPress={handleShare}
+              accessibilityRole="button"
+              accessibilityLabel="Share your oracle reading"
+            >
               <Text style={styles.shareButtonText}>Share Your Oracle</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.againButton} onPress={handleReset}>
+            <TouchableOpacity
+              style={styles.againButton}
+              onPress={handleReset}
+              accessibilityRole="button"
+              accessibilityLabel="Cast another oracle reading"
+            >
               <Text style={styles.againButtonText}>Cast Again</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
+            <TouchableOpacity
+              style={styles.restoreButton}
+              onPress={handleRestore}
+              accessibilityRole="button"
+              accessibilityLabel="Restore previous purchases"
+            >
               <Text style={styles.restoreButtonText}>Restore Purchases</Text>
             </TouchableOpacity>
           </View>
@@ -548,7 +614,15 @@ const styles = StyleSheet.create({
     color: GOLD,
     letterSpacing: 4,
     textAlign: 'center',
-    marginBottom: 14,
+    marginBottom: 6,
+  },
+  offlineBadge: {
+    fontSize: 10,
+    color: '#888',
+    textAlign: 'center',
+    marginBottom: 10,
+    fontStyle: 'italic',
+    letterSpacing: 1,
   },
   interpretationText: {
     fontSize: 15,
@@ -596,8 +670,10 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
   },
   restoreButton: {
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 20,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   restoreButtonText: {
     fontSize: 12,

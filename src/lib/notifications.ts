@@ -45,7 +45,7 @@ export async function scheduleDailyOracle(hour: number): Promise<void> {
   });
 }
 
-export async function scheduleEveningReflection(): Promise<void> {
+export async function scheduleEveningReflection(hour = 21): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(EVENING_REFLECTION_ID);
 
   await Notifications.scheduleNotificationAsync({
@@ -57,7 +57,7 @@ export async function scheduleEveningReflection(): Promise<void> {
     },
     trigger: {
       type: 'calendar',
-      hour: 21,
+      hour,
       minute: 0,
       repeats: true,
     } as Notifications.CalendarTriggerInput,

@@ -1,4 +1,4 @@
-// 起卦按钮 - 带动画效果
+// 起卦按钮 - 带动画效果 + 触觉反馈
 import React, { useRef, useEffect } from 'react';
 import {
   TouchableOpacity,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 interface CastButtonProps {
   onPress: () => void;
@@ -48,6 +49,11 @@ export function CastButton({ onPress, status, disabled }: CastButtonProps) {
   const isLoading = status === 'casting' || status === 'reading';
   const isDisabled = disabled || isLoading;
 
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    onPress();
+  };
+
   const getLabel = () => {
     switch (status) {
       case 'casting': return '问卦中…';
@@ -62,9 +68,12 @@ export function CastButton({ onPress, status, disabled }: CastButtonProps) {
     <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
       <TouchableOpacity
         style={[styles.button, isDisabled && styles.buttonDisabled]}
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={getLabel()}
+        accessibilityState={{ disabled: isDisabled, busy: isLoading }}
       >
         {isLoading ? (
           <View style={styles.loadingRow}>
