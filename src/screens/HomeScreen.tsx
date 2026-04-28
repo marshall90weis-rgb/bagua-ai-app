@@ -25,6 +25,7 @@ import { CoinAnimation } from '../components/CoinAnimation';
 import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuide';
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
+import { DailyOracleCard } from '../components/DailyOracleCard';
 import type { View as RNView } from 'react-native';
 
 const GOLD = '#C9A84C';
@@ -292,6 +293,9 @@ export function HomeScreen() {
           <Text style={styles.title}>I Ching</Text>
           <Text style={styles.subtitle}>Ask the universe. Listen within.</Text>
         </View>
+
+        {/* 今日卦象 */}
+        <DailyOracleCard />
 
         {/* 每日名言 */}
         <DailyQuoteBanner quote={dailyQuote} />

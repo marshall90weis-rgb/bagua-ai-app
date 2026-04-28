@@ -3,7 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { configureRevenueCat } from './src/lib/purchases';
-import { getOnboardingStatus, setOnboardingCompleted } from './src/lib/storage';
+import { getOnboardingStatus } from './src/lib/storage';
 import {
   requestNotificationPermission,
   setNotificationHandler,

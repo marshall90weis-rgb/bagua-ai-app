@@ -66,6 +66,14 @@ const CHAPTERS: LearnChapter[] = [
     modern_analogy: 'Think of it like the algorithm that serves you exactly the song you needed to hear. The universe has its own version of this — and the I Ching is a technology for tuning into it.',
     reflection_question: 'Have you ever experienced a coincidence so meaningful it felt like more than chance?',
   },
+  {
+    id: '7',
+    title: 'The Oracle and the Self — Integrating Wisdom',
+    duration: '3 min',
+    content: 'The I Ching is not a practice you do once and understand. It\'s a relationship you build over years. The more you consult it sincerely, the more fluent you become in its language — not just the symbols, but the felt sense of resonance when a hexagram speaks directly to your situation.\n\nAt the deepest level, the oracle is a mirror. What it reflects is your own subconscious wisdom, made legible through symbolic language. You are not separate from the cosmos it describes — you are part of the same pattern.',
+    modern_analogy: 'Like therapy that deepens the longer you practice it, or meditation whose benefits compound over years. The oracle becomes a trusted inner voice — not an authority over you, but a collaborator in understanding yourself.',
+    reflection_question: 'What would it mean to live as though your inner wisdom was always available, always trustworthy?',
+  },
 ];
 
 export function LearnScreen() {

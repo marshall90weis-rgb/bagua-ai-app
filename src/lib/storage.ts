@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { ReadingHistoryItem, StreakState, OnboardingStatus } from '../types';
+import type { ReadingHistoryItem, StreakState, OnboardingStatus, DailyOracle } from '../types';
 
 const KEYS = {
   HISTORY: '@iching_history',
@@ -109,4 +109,21 @@ export async function getNatalData(): Promise<{ birthDate: string; birthHour: nu
   } catch {
     return null;
   }
+}
+
+// Daily Oracle
+export async function getDailyOracle(): Promise<DailyOracle | null> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.DAILY_ORACLE);
+    if (!raw) return null;
+    const oracle: DailyOracle = JSON.parse(raw);
+    const today = new Date().toISOString().split('T')[0];
+    return oracle.date === today ? oracle : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDailyOracle(oracle: DailyOracle): Promise<void> {
+  await AsyncStorage.setItem(KEYS.DAILY_ORACLE, JSON.stringify(oracle));
 }

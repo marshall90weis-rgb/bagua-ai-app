@@ -19,6 +19,7 @@ const BG = '#0A0A0F';
 export function HistoryScreen() {
   const [history, setHistory] = useState<ReadingHistoryItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [reflection, setReflection] = useState('');
 
   useFocusEffect(
@@ -106,9 +107,22 @@ export function HistoryScreen() {
               </View>
 
               <Text style={styles.question}>"{item.question}"</Text>
-              <Text style={styles.interpretation} numberOfLines={4}>
-                {item.interpretation}
-              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  setExpandedId(expandedId === item.id ? null : item.id)
+                }
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={styles.interpretation}
+                  numberOfLines={expandedId === item.id ? undefined : 4}
+                >
+                  {item.interpretation}
+                </Text>
+                {expandedId !== item.id && item.interpretation.length > 200 && (
+                  <Text style={styles.expandHint}>Read more ▸</Text>
+                )}
+              </TouchableOpacity>
 
               {item.reflection ? (
                 <View style={styles.reflectionBox}>
@@ -245,7 +259,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#d4c9a8',
     lineHeight: 20,
+    marginBottom: 4,
+  },
+  expandHint: {
+    fontSize: 11,
+    color: GOLD,
     marginBottom: 12,
+    letterSpacing: 0.5,
   },
   reflectionBox: {
     backgroundColor: 'rgba(201,168,76,0.06)',
