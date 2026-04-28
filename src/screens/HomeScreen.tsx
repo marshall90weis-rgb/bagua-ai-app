@@ -26,6 +26,7 @@ import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuid
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
 import type { View as RNView } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 const GOLD = '#C9A84C';
 const LIGHT_GOLD = '#E8C97A';
@@ -140,6 +141,8 @@ export function HomeScreen() {
       primaryHexagram: primary,
       resultHexagram: result ?? null,
     }));
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     setTimeout(() => {
       scrollRef.current?.scrollTo({ y: 300, animated: true });

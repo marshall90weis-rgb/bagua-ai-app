@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import type { HexagramReading, Hexagram, YaoValue } from '../types';
 
 interface HexagramDisplayProps {
@@ -52,8 +52,28 @@ export function HexagramDisplay({
   const { rawCastData, changingLines } = reading;
   const linesTopToBottom = [...rawCastData].reverse();
 
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(24)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
   return (
-    <View style={styles.container}>
+    <Animated.View
+      style={[styles.container, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}
+    >
       {/* 本卦 */}
       <View style={styles.hexagramSection}>
         <Text style={styles.hexagramSymbol}>{primaryHexagram.symbol}</Text>
@@ -108,7 +128,7 @@ export function HexagramDisplay({
           Changing: {changingLines.map((n) => getLineName(n)).join(', ')}
         </Text>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
