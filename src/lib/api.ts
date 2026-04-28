@@ -11,21 +11,16 @@ export interface StreamCallbacks {
   onError: (message: string) => void;
 }
 
-/**
- * 发起算卦请求，使用 SSE 流式返回
- * @param question 用户问题
- * @param paymentToken RevenueCat 购买令牌（付费后提供）
- */
 export async function generateReading(
   question: string,
   paymentToken: string | null,
-  callbacks: StreamCallbacks
+  callbacks: StreamCallbacks,
+  reading?: HexagramReading
 ): Promise<void> {
   try {
-    const body: Record<string, string> = { question };
-    if (paymentToken) {
-      body.paymentToken = paymentToken;
-    }
+    const body: Record<string, unknown> = { question };
+    if (paymentToken) body.paymentToken = paymentToken;
+    if (reading) body.reading = reading;
 
     const response = await fetch(`${API_BASE_URL}/api/reading/generate`, {
       method: 'POST',
