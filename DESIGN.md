@@ -260,8 +260,8 @@
 - **[x] Home Indicator**: 底部额外 20pt 留白
 - **[x] 键盘避让**: KeyboardAvoidingView, behavior="padding"
 - **[x] Dynamic Type**: 文字跟随系统字号设置
-- **[ ] Haptic Feedback**: 起卦完成时可加 `impactFeedback`（待实现）
-- **[ ] 深色模式固定**: StatusBar 设为 `light-content`
+- **[x] Haptic Feedback**: 起卦完成时 `notificationAsync(Success)` 触发
+- **[x] 深色模式固定**: StatusBar 设为 `light-content`（App.tsx）
 
 ---
 

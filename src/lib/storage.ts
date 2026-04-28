@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { ReadingHistoryItem, StreakState, OnboardingStatus } from '../types';
+import type { ReadingHistoryItem, StreakState, OnboardingStatus, DailyOracle } from '../types';
 
 const KEYS = {
   HISTORY: '@iching_history',
@@ -7,6 +7,7 @@ const KEYS = {
   ONBOARDING: '@iching_onboarding',
   DAILY_ORACLE: '@iching_daily_oracle',
   NATAL_DATA: '@iching_natal',
+  NOTIFICATION_SETTINGS: '@iching_notif_settings',
 } as const;
 
 // Onboarding
@@ -109,4 +110,42 @@ export async function getNatalData(): Promise<{ birthDate: string; birthHour: nu
   } catch {
     return null;
   }
+}
+
+// Daily Oracle
+export async function getDailyOracle(): Promise<DailyOracle | null> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.DAILY_ORACLE);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveDailyOracle(oracle: DailyOracle): Promise<void> {
+  await AsyncStorage.setItem(KEYS.DAILY_ORACLE, JSON.stringify(oracle));
+}
+
+// Notification settings
+export interface NotificationSettings {
+  enabled: boolean;
+  morningHour: number;
+}
+
+export async function getNotificationSettings(): Promise<NotificationSettings> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.NOTIFICATION_SETTINGS);
+    return raw ? JSON.parse(raw) : { enabled: true, morningHour: 8 };
+  } catch {
+    return { enabled: true, morningHour: 8 };
+  }
+}
+
+export async function saveNotificationSettings(settings: NotificationSettings): Promise<void> {
+  await AsyncStorage.setItem(KEYS.NOTIFICATION_SETTINGS, JSON.stringify(settings));
+}
+
+// Clear user data
+export async function clearAllData(): Promise<void> {
+  await AsyncStorage.multiRemove([KEYS.HISTORY, KEYS.STREAK, KEYS.DAILY_ORACLE]);
 }

@@ -1,5 +1,5 @@
-// 主界面 - 起卦 + 投币动画 + AI流式解卦 + 分享
-import React, { useState, useRef, useCallback } from 'react';
+// 主界面 - 起卦 + 投币动画 + AI流式解卦 + 分享 + 每日卦象
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,14 @@ import {
   Platform,
   TouchableOpacity,
 } from 'react-native';
-import type { ReadingState, PurchaseState, QuestionCategory, ReadingHistoryItem } from '../types';
+import * as Haptics from 'expo-haptics';
+import type { ReadingState, PurchaseState, QuestionCategory, ReadingHistoryItem, DailyOracle } from '../types';
 import { castHexagram, getHexagramById } from '../lib/hexagram';
 import { generateReading } from '../lib/api';
 import { purchaseReading, restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
-import { saveReading } from '../lib/storage';
+import { saveReading, getDailyOracle, saveDailyOracle } from '../lib/storage';
+import { generateDailyOracle, getTodayDateStr } from '../lib/dailyOracle';
 import { captureAndShare } from '../lib/sharing';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
@@ -25,6 +27,7 @@ import { CoinAnimation } from '../components/CoinAnimation';
 import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuide';
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
+import { HEXAGRAMS } from '../lib/hexagramData';
 import type { View as RNView } from 'react-native';
 
 const GOLD = '#C9A84C';
@@ -57,6 +60,23 @@ export function HomeScreen() {
   const [displayedInterpret, setDisplayedInterpret] = useState('');
   const dailyQuote = getDailyQuote();
   const currentQuestionRef = useRef('');
+  const [todayOracle, setTodayOracle] = useState<DailyOracle | null>(null);
+  const [oracleExpanded, setOracleExpanded] = useState(false);
+
+  useEffect(() => {
+    async function loadDailyOracle() {
+      const today = getTodayDateStr();
+      const cached = await getDailyOracle();
+      if (cached && cached.date === today) {
+        setTodayOracle(cached);
+      } else {
+        const fresh = generateDailyOracle(today);
+        await saveDailyOracle(fresh);
+        setTodayOracle(fresh);
+      }
+    }
+    loadDailyOracle();
+  }, []);
 
   const flushInterpretation = useCallback(() => {
     setDisplayedInterpret(interpretRef.current);
@@ -155,6 +175,7 @@ export function HomeScreen() {
         scrollRef.current?.scrollToEnd({ animated: false });
       },
       onDone: () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setReadingState((prev) => {
           const updated = {
             ...prev,
@@ -295,6 +316,36 @@ export function HomeScreen() {
 
         {/* 每日名言 */}
         <DailyQuoteBanner quote={dailyQuote} />
+
+        {/* 每日卦象 */}
+        {todayOracle && readingState.status === 'idle' && (
+          <TouchableOpacity
+            style={styles.dailyOracleCard}
+            onPress={() => setOracleExpanded((v) => !v)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.dailyOracleHeader}>
+              <Text style={styles.dailyOracleLabel}>✦ TODAY'S ORACLE ✦</Text>
+              <Text style={styles.dailyOracleChevron}>
+                {oracleExpanded ? '▲' : '▼'}
+              </Text>
+            </View>
+            <View style={styles.dailyOracleRow}>
+              <Text style={styles.dailyOracleSymbol}>
+                {HEXAGRAMS.find((h) => h.id === todayOracle.hexagramId)?.symbol ?? '☯'}
+              </Text>
+              <View style={styles.dailyOracleInfo}>
+                <Text style={styles.dailyOracleName}>
+                  {HEXAGRAMS.find((h) => h.id === todayOracle.hexagramId)?.name_en ?? ''}
+                </Text>
+                <Text style={styles.dailyOracleTheme}>{todayOracle.theme}</Text>
+              </View>
+            </View>
+            {oracleExpanded && (
+              <Text style={styles.dailyOracleGuidance}>{todayOracle.guidance}</Text>
+            )}
+          </TouchableOpacity>
+        )}
 
         {/* 问题分类引导 */}
         {showGuide &&
@@ -604,5 +655,62 @@ const styles = StyleSheet.create({
     color: '#555',
     letterSpacing: 1,
     textDecorationLine: 'underline',
+  },
+  dailyOracleCard: {
+    marginHorizontal: 16,
+    marginBottom: 20,
+    backgroundColor: 'rgba(201,168,76,0.05)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.2)',
+    padding: 16,
+  },
+  dailyOracleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  dailyOracleLabel: {
+    fontSize: 10,
+    color: GOLD,
+    letterSpacing: 3,
+    fontWeight: '600',
+  },
+  dailyOracleChevron: {
+    fontSize: 10,
+    color: 'rgba(201,168,76,0.5)',
+  },
+  dailyOracleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  dailyOracleSymbol: {
+    fontSize: 36,
+    color: GOLD,
+  },
+  dailyOracleInfo: {
+    flex: 1,
+  },
+  dailyOracleName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: LIGHT_GOLD,
+    marginBottom: 2,
+  },
+  dailyOracleTheme: {
+    fontSize: 12,
+    color: '#888',
+    letterSpacing: 1,
+  },
+  dailyOracleGuidance: {
+    fontSize: 13,
+    color: '#b8a880',
+    lineHeight: 20,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(201,168,76,0.12)',
   },
 });
