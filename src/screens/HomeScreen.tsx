@@ -1,5 +1,6 @@
-// 主界面 - 起卦 + 投币动画 + AI流式解卦 + 分享
+// 主界面 - 起卦 + 投币动画 + AI流式解卦 + 分享 + Oracle Match
 import React, { useState, useRef, useCallback } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -52,6 +53,7 @@ export function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<QuestionCategory | null>(null);
   const [showGuide, setShowGuide] = useState(true);
 
+  const navigation = useNavigation<any>();
   const scrollRef = useRef<ScrollView>(null);
   const shareCardRef = useRef<RNView>(null);
   const interpretRef = useRef('');
@@ -261,6 +263,16 @@ export function HomeScreen() {
     await captureAndShare(shareCardRef);
   }, []);
 
+  const handleOracleMatch = useCallback(() => {
+    if (!readingState.reading || !readingState.primaryHexagram) return;
+    navigation.navigate('OracleMatch', {
+      reading: readingState.reading,
+      primaryHexagram: readingState.primaryHexagram,
+      interpretation: readingState.interpretation,
+      category: selectedCategory,
+    });
+  }, [readingState, selectedCategory, navigation]);
+
   const isActive = readingState.status === 'casting' || readingState.status === 'reading';
 
   return (
@@ -277,6 +289,7 @@ export function HomeScreen() {
             reading={readingState.reading}
             primaryHexagram={readingState.primaryHexagram}
             interpretation={readingState.interpretation}
+            category={selectedCategory}
           />
         )}
 
@@ -405,6 +418,12 @@ export function HomeScreen() {
         {/* 完成后的操作 */}
         {readingState.status === 'done' && (
           <View style={styles.doneActions}>
+            {/* Oracle Match — primary viral CTA */}
+            <TouchableOpacity style={styles.matchButton} onPress={handleOracleMatch}>
+              <Text style={styles.matchButtonTitle}>✦  Oracle Match</Text>
+              <Text style={styles.matchButtonSub}>Compare your reading with a friend</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
               <Text style={styles.shareButtonText}>Share Your Oracle</Text>
             </TouchableOpacity>
@@ -567,6 +586,26 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 8,
     marginBottom: 16,
+  },
+  matchButton: {
+    backgroundColor: GOLD,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 10,
+    width: '85%',
+    alignItems: 'center',
+  },
+  matchButtonTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0A0A0F',
+    letterSpacing: 2,
+    marginBottom: 2,
+  },
+  matchButtonSub: {
+    fontSize: 11,
+    color: 'rgba(10,10,15,0.65)',
+    letterSpacing: 0.5,
   },
   shareButton: {
     backgroundColor: 'rgba(201,168,76,0.15)',

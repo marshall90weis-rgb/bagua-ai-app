@@ -6,6 +6,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LearnScreen } from '../screens/LearnScreen';
 import { NatalChartScreen } from '../screens/NatalChartScreen';
+import { OracleMatchScreen } from '../screens/OracleMatchScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -83,6 +84,11 @@ export function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={TabNavigator} />
+      <Stack.Screen
+        name="OracleMatch"
+        component={OracleMatchScreen}
+        options={{ presentation: 'modal' }}
+      />
     </Stack.Navigator>
   );
 }
