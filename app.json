@@ -19,7 +19,10 @@
       "infoPlist": {
         "NSCameraUsageDescription": "此应用不使用摄像头",
         "NSPhotoLibraryUsageDescription": "此应用不访问相册"
-      }
+      },
+      "associatedDomains": [
+        "applinks:baguaoracle.app"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -28,8 +31,28 @@
       },
       "package": "com.bagua.oracle",
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "baguaoracle.app",
+              "pathPrefix": "/"
+            },
+            {
+              "scheme": "baguaoracle",
+              "host": "*",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
+    "scheme": "baguaoracle",
     "web": {
       "favicon": "./assets/favicon.png"
     },

@@ -25,6 +25,7 @@ import { CoinAnimation } from '../components/CoinAnimation';
 import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuide';
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
+import { InviteDashboard } from '../components/InviteDashboard';
 import type { View as RNView } from 'react-native';
 
 const GOLD = '#C9A84C';
@@ -286,6 +287,11 @@ export function HomeScreen() {
       >
         {/* Streak */}
         <StreakBadge />
+
+        {/* 邀请仪表盘 */}
+        {(readingState.status === 'idle' || readingState.status === 'error') && (
+          <InviteDashboard />
+        )}
 
         {/* 顶部标题 */}
         <View style={styles.header}>

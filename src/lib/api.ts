@@ -1,5 +1,5 @@
-// API 客户端 - 连接 Next.js 后端，支持 SSE 流式读卦
-import type { HexagramReading } from '../types';
+// API 客户端 - 连接 Next.js 后端，支持 SSE 流式读卦 + 裂变引擎
+import type { HexagramReading, ReferralStats } from '../types';
 
 // 生产环境换成真实 URL，本地开发用电脑 IP（Expo 模拟器无法访问 localhost）
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
@@ -10,6 +10,20 @@ export interface StreamCallbacks {
   onDone: () => void;
   onError: (message: string) => void;
 }
+
+// 裂变引擎 API
+
+export interface GenerateInviteLinkResponse {
+  code: string;
+  link: string;
+}
+
+export interface ClaimInviteResponse {
+  success: boolean;
+  reward?: { type: 'free_reading'; amount: number };
+}
+
+export interface ReferralStatsResponse extends ReferralStats {}
 
 /**
  * 发起算卦请求，使用 SSE 流式返回
@@ -86,4 +100,62 @@ export async function generateReading(
   } catch (err) {
     callbacks.onError(err instanceof Error ? err.message : '网络错误，请检查连接');
   }
+}
+
+/**
+ * 生成邀请链接
+ */
+export async function generateInviteLink(): Promise<GenerateInviteLinkResponse | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/referral/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch {
+    // 降级：返回 null，由客户端本地生成
+  }
+  return null;
+}
+
+/**
+ * 通知后端：邀请已被接受
+ */
+export async function claimInviteRewardOnServer(
+  code: string
+): Promise<ClaimInviteResponse | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/referral/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * 获取邀请统计数据
+ */
+export async function fetchReferralStats(
+  code: string
+): Promise<ReferralStatsResponse | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/referral/stats?code=${encodeURIComponent(code)}`
+    );
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }

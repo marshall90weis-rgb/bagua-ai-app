@@ -116,3 +116,28 @@ export interface NatalChart {
   lifeTheme: string;
   description: string;
 }
+
+// 裂变引擎 — 邀请与推荐系统
+
+export interface ReferralState {
+  referralCode: string; // 用户自己的邀请码
+  inviterCode: string | null; // 用户是被谁邀请来的
+  totalInvites: number; // 累计邀请人数
+  freeReadingsEarned: number; // 通过邀请获得的免费次数
+  referralLink: string; // 完整邀请链接
+}
+
+export interface ReferralStats {
+  totalInvites: number;
+  claimedInvites: number; // 已转化为注册/问卦的邀请
+  pendingInvites: number;
+  freeReadingsEarned: number;
+  weeklyRank?: number; // 周排名
+}
+
+// Deep Link 处理
+
+export interface DeepLinkAction {
+  type: 'invite' | 'share' | 'daily_oracle';
+  payload: Record<string, string>;
+}
