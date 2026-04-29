@@ -20,7 +20,7 @@ import { generateReading } from '../lib/api';
 import { restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
 import { saveReading } from '../lib/storage';
-import { captureAndShare } from '../lib/sharing';
+import { captureAndShare, captureImage, copyReadingText, shareToInstagramStory } from '../lib/sharing';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
 import { DailyQuoteBanner } from '../components/DailyQuoteBanner';
@@ -57,6 +57,9 @@ export function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<QuestionCategory | null>(null);
   const [showGuide, setShowGuide] = useState(true);
 
+  const [copied, setCopied] = useState(false);
+  const [igSharing, setIgSharing] = useState(false);
+
   const scrollRef = useRef<ScrollView>(null);
   const shareCardRef = useRef<RNView>(null);
   const interpretRef = useRef('');
@@ -65,6 +68,8 @@ export function HomeScreen() {
   const currentQuestionRef = useRef('');
   // Token received from PaywallScreen on successful purchase
   const freshTokenRef = useRef<string | null>(null);
+  // Cache last screenshot URI to avoid re-capturing for IG story
+  const lastCapturedUri = useRef<string | null>(null);
 
   const flushInterpretation = useCallback(() => {
     setDisplayedInterpret(interpretRef.current);
@@ -244,7 +249,40 @@ export function HomeScreen() {
   }, []);
 
   const handleShare = useCallback(async () => {
-    await captureAndShare(shareCardRef);
+    const uri = await captureAndShare(shareCardRef);
+    if (uri) lastCapturedUri.current = uri;
+  }, []);
+
+  const handleCopyText = useCallback(async () => {
+    const { primaryHexagram, question, interpretation } = readingState;
+    if (!primaryHexagram) return;
+    await copyReadingText(
+      question,
+      primaryHexagram.symbol,
+      `${primaryHexagram.name_en} (${primaryHexagram.name_zh})`,
+      interpretation
+    );
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, [readingState]);
+
+  const handleInstagramStory = useCallback(async () => {
+    setIgSharing(true);
+    // Reuse screenshot from "Share" if already taken, else capture now
+    let uri = lastCapturedUri.current;
+    if (!uri) {
+      uri = await captureImage(shareCardRef);
+      if (uri) lastCapturedUri.current = uri;
+    }
+    if (!uri) {
+      setIgSharing(false);
+      return;
+    }
+    const result = await shareToInstagramStory(uri);
+    setIgSharing(false);
+    if (!result.success && result.error) {
+      Alert.alert('Instagram Story', result.error);
+    }
   }, []);
 
   const isActive = readingState.status === 'casting' || readingState.status === 'reading';
@@ -391,9 +429,35 @@ export function HomeScreen() {
         {/* 完成后的操作 */}
         {readingState.status === 'done' && (
           <View style={styles.doneActions}>
-            <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-              <Text style={styles.shareButtonText}>Share Your Oracle</Text>
+            {/* Primary share row: Save image + Copy text side-by-side */}
+            <View style={styles.shareRow}>
+              <TouchableOpacity
+                style={[styles.shareButton, styles.shareButtonFlex]}
+                onPress={handleShare}
+              >
+                <Text style={styles.shareButtonText}>Share Image</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.copyButton, styles.shareButtonFlex]}
+                onPress={handleCopyText}
+              >
+                <Text style={styles.copyButtonText}>
+                  {copied ? '✓ Copied!' : 'Copy Text'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Instagram Story */}
+            <TouchableOpacity
+              style={[styles.igButton, igSharing && styles.igButtonDisabled]}
+              onPress={handleInstagramStory}
+              disabled={igSharing}
+            >
+              <Text style={styles.igButtonText}>
+                {igSharing ? 'Opening Instagram…' : '📸  Share to Instagram Story'}
+              </Text>
             </TouchableOpacity>
+
             <TouchableOpacity style={styles.againButton} onPress={handleReset}>
               <Text style={styles.againButtonText}>Cast Again</Text>
             </TouchableOpacity>
@@ -553,6 +617,18 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 8,
     marginBottom: 16,
+    paddingHorizontal: 16,
+    width: '100%',
+  },
+  shareRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+  },
+  shareButtonFlex: {
+    flex: 1,
+    paddingHorizontal: 12,
+    minWidth: 0,
   },
   shareButton: {
     backgroundColor: 'rgba(201,168,76,0.15)',
@@ -561,14 +637,47 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 36,
     borderRadius: 8,
-    minWidth: 200,
     alignItems: 'center',
   },
   shareButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: GOLD,
-    letterSpacing: 2,
+    letterSpacing: 1,
+  },
+  copyButton: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.35)',
+    paddingVertical: 12,
+    paddingHorizontal: 36,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  copyButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#A89880',
+    letterSpacing: 1,
+  },
+  igButton: {
+    width: '100%',
+    backgroundColor: 'rgba(131,58,180,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(193,53,132,0.4)',
+    paddingVertical: 13,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  igButtonDisabled: {
+    opacity: 0.5,
+  },
+  igButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#D393E8',
+    letterSpacing: 0.5,
   },
   againButton: {
     backgroundColor: GOLD,
