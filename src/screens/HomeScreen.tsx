@@ -1,5 +1,5 @@
 // 主界面 - 起卦 + 投币动画 + AI流式解卦 + 分享
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,13 @@ import {
   Platform,
   TouchableOpacity,
 } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
 import type { ReadingState, PurchaseState, QuestionCategory, ReadingHistoryItem } from '../types';
 import { castHexagram, getHexagramById } from '../lib/hexagram';
 import { generateReading } from '../lib/api';
-import { purchaseReading, restorePurchases } from '../lib/purchases';
+import { restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
 import { saveReading } from '../lib/storage';
 import { captureAndShare } from '../lib/sharing';
@@ -25,6 +28,7 @@ import { CoinAnimation } from '../components/CoinAnimation';
 import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuide';
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
+import type { RootStackParamList } from '../navigation/RootNavigator';
 import type { View as RNView } from 'react-native';
 
 const GOLD = '#C9A84C';
@@ -32,6 +36,8 @@ const LIGHT_GOLD = '#E8C97A';
 const BG = '#0A0A0F';
 
 export function HomeScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
   const [question, setQuestion] = useState('');
   const [readingState, setReadingState] = useState<ReadingState>({
     status: 'idle',
@@ -57,10 +63,22 @@ export function HomeScreen() {
   const [displayedInterpret, setDisplayedInterpret] = useState('');
   const dailyQuote = getDailyQuote();
   const currentQuestionRef = useRef('');
+  // Token received from PaywallScreen on successful purchase
+  const freshTokenRef = useRef<string | null>(null);
 
   const flushInterpretation = useCallback(() => {
     setDisplayedInterpret(interpretRef.current);
   }, []);
+
+  // Handle return from PaywallScreen with a purchase token
+  useEffect(() => {
+    const params = route.params as { freshToken?: string; freshTokenTs?: number } | undefined;
+    if (params?.freshToken && params.freshTokenTs) {
+      freshTokenRef.current = params.freshToken;
+      // Will auto-cast when handleCoinAnimationComplete picks up the token
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(route.params as { freshTokenTs?: number } | undefined)?.freshTokenTs]);
 
   const handleCategorySelect = useCallback((category: QuestionCategory) => {
     setSelectedCategory(category);
@@ -145,7 +163,9 @@ export function HomeScreen() {
       scrollRef.current?.scrollTo({ y: 300, animated: true });
     }, 300);
 
-    const token = purchaseState.hasPaidToken ? purchaseState.paidToken : null;
+    // Prefer a freshly-purchased token from PaywallScreen over stored state
+    const token = freshTokenRef.current ?? (purchaseState.hasPaidToken ? purchaseState.paidToken : null);
+    freshTokenRef.current = null;
 
     await generateReading(q, token, {
       onHexagram: () => {},
@@ -155,6 +175,7 @@ export function HomeScreen() {
         scrollRef.current?.scrollToEnd({ animated: false });
       },
       onDone: () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setReadingState((prev) => {
           const updated = {
             ...prev,
@@ -187,45 +208,13 @@ export function HomeScreen() {
   }, [purchaseState.hasPaidToken, purchaseState.paidToken, saveToHistory]);
 
   const handleQuotaExceeded = useCallback(() => {
-    Alert.alert(
-      'Free Reading Used',
-      'You get one free reading per day. Unlock unlimited readings with Premium.',
-      [
-        {
-          text: 'Not Now',
-          style: 'cancel',
-          onPress: () => {
-            setReadingState((prev) => ({
-              ...prev,
-              status: 'error',
-              errorMessage:
-                'You\'ve used your free reading for today. Premium unlocks unlimited insights.',
-            }));
-          },
-        },
-        { text: 'Unlock Unlimited — $5.99/mo', style: 'default', onPress: handlePurchase },
-      ]
-    );
-  }, []);
-
-  const handlePurchase = useCallback(async () => {
-    setPurchaseState((prev) => ({ ...prev, isPurchasing: true }));
-    const result = await purchaseReading();
-    setPurchaseState((prev) => ({ ...prev, isPurchasing: false }));
-
-    if (result.success && result.token) {
-      setPurchaseState((prev) => ({
-        ...prev,
-        hasPaidToken: true,
-        paidToken: result.token!,
-      }));
-      Alert.alert('Purchase Successful', 'Casting your oracle now…', [
-        { text: 'Continue', onPress: () => handleCast() },
-      ]);
-    } else if (result.error !== 'USER_CANCELLED') {
-      Alert.alert('Purchase Failed', result.error ?? 'Please try again later.');
-    }
-  }, [handleCast]);
+    setReadingState((prev) => ({
+      ...prev,
+      status: 'idle',
+      errorMessage: '',
+    }));
+    navigation.navigate('Paywall');
+  }, [navigation]);
 
   const handleRestore = useCallback(async () => {
     const info = await restorePurchases();

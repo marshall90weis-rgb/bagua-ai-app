@@ -260,8 +260,8 @@
 - **[x] Home Indicator**: 底部额外 20pt 留白
 - **[x] 键盘避让**: KeyboardAvoidingView, behavior="padding"
 - **[x] Dynamic Type**: 文字跟随系统字号设置
-- **[ ] Haptic Feedback**: 起卦完成时可加 `impactFeedback`（待实现）
-- **[ ] 深色模式固定**: StatusBar 设为 `light-content`
+- **[x] Haptic Feedback**: `onDone` 时调用 `notificationAsync(Success)`，CoinAnimation 内也有 `impactAsync`
+- **[x] 深色模式固定**: StatusBar `style="light"` + `backgroundColor="#0A0A0F"`
 
 ---
 
@@ -273,6 +273,29 @@
 - 不引入非系统字体（保证加载速度和一致性）
 - 不模仿 iOS 原生控件样式（如系统弹窗），保持品牌独特性
 - 不使用 emoji 代替 Unicode 卦象符号（emoji 跨平台显示不一致）
+
+---
+
+## P4 新增组件
+
+### PaywallScreen（付费解锁）
+
+```
+入口：QUOTA_EXCEEDED 时由 HomeScreen 导航进入（modal presentation）
+布局：全屏滚动，关闭按钮 top-right
+定价方案：月订阅 $5.99（高亮 BEST VALUE）/ 单次 $1.99
+购买成功：navigate('Main', { screen: 'Home', params: { freshToken } })
+HomeScreen：监听 freshTokenTs 参数，自动注入 token 并重新起卦
+```
+
+### SettingsScreen（设置）
+
+```
+Tab 图标：⚙️ · 标签 "Settings"
+功能区：通知开关（Morning Oracle / Evening Reflection）、账号管理、
+        关于（版本号、隐私、条款）、高级（Reset Onboarding、Clear Data）
+Switch 颜色：trackColor true → rgba(201,168,76,0.5)，thumb → #C9A84C
+```
 
 ---
 

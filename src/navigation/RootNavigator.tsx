@@ -6,9 +6,17 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LearnScreen } from '../screens/LearnScreen';
 import { NatalChartScreen } from '../screens/NatalChartScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { PaywallScreen } from '../screens/PaywallScreen';
+
+export type RootStackParamList = {
+  Main: undefined;
+  Paywall: undefined;
+  Home: { freshToken?: string; freshTokenTs?: number } | undefined;
+};
 
 const Tab = createBottomTabNavigator();
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const BG = '#0A0A0F';
 const GOLD = '#C9A84C';
@@ -75,6 +83,14 @@ function TabNavigator() {
           tabBarIcon: ({ focused }) => <TabIcon emoji="⭐" focused={focused} />,
         }}
       />
+      <Tab.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ focused }) => <TabIcon emoji="⚙️" focused={focused} />,
+        }}
+      />
     </Tab.Navigator>
   );
 }
@@ -83,6 +99,11 @@ export function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={TabNavigator} />
+      <Stack.Screen
+        name="Paywall"
+        component={PaywallScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
     </Stack.Navigator>
   );
 }

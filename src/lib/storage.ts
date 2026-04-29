@@ -19,8 +19,12 @@ export async function getOnboardingStatus(): Promise<OnboardingStatus> {
   }
 }
 
-export async function setOnboardingCompleted(): Promise<void> {
-  await AsyncStorage.setItem(KEYS.ONBOARDING, 'completed');
+export async function setOnboardingCompleted(completed = true): Promise<void> {
+  await AsyncStorage.setItem(KEYS.ONBOARDING, completed ? 'completed' : 'pending');
+}
+
+export async function clearAllData(): Promise<void> {
+  await AsyncStorage.multiRemove(Object.values(KEYS));
 }
 
 // History
