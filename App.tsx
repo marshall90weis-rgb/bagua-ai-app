@@ -5,7 +5,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import type { LinkingOptions } from '@react-navigation/native';
 import * as Linking from 'expo-linking';
 import { configureRevenueCat } from './src/lib/purchases';
-import { getOnboardingStatus } from './src/lib/storage';
+import { getOnboardingStatus, setOnboardingCompleted } from './src/lib/storage';
 import {
   requestNotificationPermission,
   setNotificationHandler,
@@ -14,6 +14,7 @@ import {
 } from './src/lib/notifications';
 import { parseDeepLink } from './src/lib/deepLink';
 import { setInviterCode, claimInviteReward } from './src/lib/referral';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
@@ -38,7 +39,6 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [ready, setReady] = useState(false);
 
-  // 处理传入的 Deep Link
   const handleDeepLink = useCallback(async (url: string | null) => {
     if (!url) return;
     const action = parseDeepLink(url);
@@ -65,7 +65,6 @@ export default function App() {
         await scheduleEveningReflection();
       }
 
-      // 处理首次启动时的 deep link
       const initialURL = await Linking.getInitialURL();
       await handleDeepLink(initialURL);
 
@@ -74,7 +73,6 @@ export default function App() {
     init();
   }, [handleDeepLink]);
 
-  // 监听 App 运行时的 deep link
   useEffect(() => {
     const subscription = Linking.addEventListener('url', (event: { url: string }) => {
       handleDeepLink(event.url);
@@ -85,21 +83,24 @@ export default function App() {
   }, [handleDeepLink]);
 
   const handleOnboardingComplete = useCallback(async () => {
+    await setOnboardingCompleted();
     setShowOnboarding(false);
   }, []);
 
   if (!ready) return null;
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" backgroundColor="#0A0A0F" />
-      {showOnboarding ? (
-        <OnboardingScreen onComplete={handleOnboardingComplete} />
-      ) : (
-        <NavigationContainer linking={linking}>
-          <RootNavigator />
-        </NavigationContainer>
-      )}
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StatusBar style="light" backgroundColor="#0A0A0F" />
+        {showOnboarding ? (
+          <OnboardingScreen onComplete={handleOnboardingComplete} />
+        ) : (
+          <NavigationContainer linking={linking}>
+            <RootNavigator />
+          </NavigationContainer>
+        )}
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }

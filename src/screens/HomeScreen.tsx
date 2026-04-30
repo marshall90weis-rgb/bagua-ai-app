@@ -184,7 +184,7 @@ export function HomeScreen() {
           }));
         }
       },
-    });
+    }, reading);
   }, [purchaseState.hasPaidToken, purchaseState.paidToken, saveToHistory]);
 
   const handleQuotaExceeded = useCallback(() => {

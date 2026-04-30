@@ -1,8 +1,8 @@
-// API 客户端 - 连接 Next.js 后端，支持 SSE 流式读卦 + 裂变引擎
 import type { HexagramReading, ReferralStats } from '../types';
+import { generateMockReading, type MockStreamCallbacks } from './mockApi';
 
-// 生产环境换成真实 URL，本地开发用电脑 IP（Expo 模拟器无法访问 localhost）
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+const isMockMode = API_BASE_URL === 'http://localhost:3000';
 
 export interface StreamCallbacks {
   onHexagram: (reading: HexagramReading) => void;
@@ -10,8 +10,6 @@ export interface StreamCallbacks {
   onDone: () => void;
   onError: (message: string) => void;
 }
-
-// 裂变引擎 API
 
 export interface GenerateInviteLinkResponse {
   code: string;
@@ -25,16 +23,21 @@ export interface ClaimInviteResponse {
 
 export interface ReferralStatsResponse extends ReferralStats {}
 
-/**
- * 发起算卦请求，使用 SSE 流式返回
- * @param question 用户问题
- * @param paymentToken RevenueCat 购买令牌（付费后提供）
- */
 export async function generateReading(
   question: string,
   paymentToken: string | null,
-  callbacks: StreamCallbacks
+  callbacks: StreamCallbacks,
+  mockReading?: HexagramReading,
 ): Promise<void> {
+  if (isMockMode && mockReading) {
+    await generateMockReading(mockReading, question, {
+      onText: callbacks.onText,
+      onDone: callbacks.onDone,
+      onError: callbacks.onError,
+    });
+    return;
+  }
+
   try {
     const body: Record<string, string> = { question };
     if (paymentToken) {
@@ -58,7 +61,6 @@ export async function generateReading(
       return;
     }
 
-    // 读取 SSE 流
     const reader = response.body?.getReader();
     if (!reader) {
       callbacks.onError('无法读取响应流');
@@ -98,13 +100,18 @@ export async function generateReading(
       }
     }
   } catch (err) {
+    if (mockReading) {
+      await generateMockReading(mockReading, question, {
+        onText: callbacks.onText,
+        onDone: callbacks.onDone,
+        onError: callbacks.onError,
+      });
+      return;
+    }
     callbacks.onError(err instanceof Error ? err.message : '网络错误，请检查连接');
   }
 }
 
-/**
- * 生成邀请链接
- */
 export async function generateInviteLink(): Promise<GenerateInviteLinkResponse | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/referral/generate`, {
@@ -120,9 +127,6 @@ export async function generateInviteLink(): Promise<GenerateInviteLinkResponse |
   return null;
 }
 
-/**
- * 通知后端：邀请已被接受
- */
 export async function claimInviteRewardOnServer(
   code: string
 ): Promise<ClaimInviteResponse | null> {
@@ -141,9 +145,6 @@ export async function claimInviteRewardOnServer(
   return null;
 }
 
-/**
- * 获取邀请统计数据
- */
 export async function fetchReferralStats(
   code: string
 ): Promise<ReferralStatsResponse | null> {

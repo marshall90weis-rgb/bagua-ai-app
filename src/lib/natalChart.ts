@@ -12,8 +12,8 @@ function birthToHexagramId(birthDate: string, birthHour: number | null): number 
 
   // 生辰八字风格：用年+月+日+时生成种子
   const seed = (year * 10000 + month * 100 + day + hour * 0.37);
-  const value = Math.round(Math.abs(Math.sin(seed * 0.01745)) * 64);
-  return ((value - 1) % 64) + 1;
+  const value = Math.floor(Math.abs(Math.sin(seed * 0.01745)) * 64) + 1;
+  return Math.min(value, 64);
 }
 
 function getElement(hexagramId: number): string {
@@ -58,7 +58,7 @@ export function calculateNatalChart(
   birthHour: number | null
 ): NatalChart {
   const hexagramId = birthToHexagramId(birthDate, birthHour);
-  const hexagram = HEXAGRAMS.find((h) => h.id === hexagramId)!;
+  const hexagram = HEXAGRAMS.find((h) => h.id === hexagramId) ?? HEXAGRAMS[0];
 
   return {
     hexagramId,
