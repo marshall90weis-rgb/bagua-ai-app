@@ -1,46 +1,69 @@
 import React, { useState, useRef } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
   Animated,
   Dimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { setOnboardingCompleted } from '../lib/storage';
 
 const GOLD = '#C9A84C';
+const LIGHT_GOLD = '#E8C97A';
 const BG = '#0A0A0F';
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: W } = Dimensions.get('window');
 
 interface OnboardingScreenProps {
   onComplete: () => void;
 }
 
-const SLIDES = [
+interface Slide {
+  symbol: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  highlight: string;
+  highlightAuthor?: string;
+  cta?: string; // shown only on last slide instead of Continue
+}
+
+const SLIDES: Slide[] = [
   {
-    emoji: '☯',
-    title: 'The I Ching',
-    subtitle: 'A 3,000-Year-Old Oracle',
-    body: 'The I Ching is an ancient Chinese wisdom text — not fortune-telling, but a mirror for your inner knowing. It helps you see your situation from the wisdom already within you.',
-    highlight: '"The I Ching does not offer itself with proofs and results; it does not vaunt itself, nor is it easy to approach."\n— Carl Jung',
+    symbol: '☯',
+    title: 'Ancient Wisdom,\nAI-Powered',
+    subtitle: '3,000 years of insight — now in your pocket',
+    body: 'The I Ching is not fortune-telling. It is a mirror for your deepest knowing. Ask a real question. Receive a reading that reflects the truth already within you.',
+    highlight:
+      '"The I Ching does not offer itself with proofs and results — it does not vaunt itself, nor is it easy to approach."',
+    highlightAuthor: '— Carl Jung, Foreword to the I Ching, 1949',
   },
   {
-    emoji: '🧠',
-    title: 'Trusted Across Millennia',
-    subtitle: 'From Emperors to Einstein',
-    body: 'Carl Jung studied the I Ching for over 30 years and wrote its definitive Western foreword. Confucius called it his greatest teacher. It has guided leaders, philosophers, and seekers across every era.',
-    highlight: '"For 30 years I have been interested in this oracle technique, or method of exploring the unconscious."\n— C.G. Jung, 1949',
+    symbol: '☰',
+    title: 'Trusted by\nThe Greatest Minds',
+    subtitle: 'From Confucius to Carl Jung',
+    body: 'Confucius called it his greatest teacher. Jung studied it for 30 years. Leibniz saw binary mathematics in it. Across every era, seekers have returned to the I Ching — and found answers.',
+    highlight:
+      '"For 30 years I have been interested in this oracle technique. It is one of the greatest secrets of Chinese philosophy."',
+    highlightAuthor: '— C.G. Jung',
   },
   {
-    emoji: '✨',
-    title: 'How to Consult the Oracle',
-    subtitle: 'It Starts with a Real Question',
-    body: 'Hold a genuine question in your mind — something you truly care about. The coins will fall where they may, and the oracle will reflect what you need to hear right now.',
-    highlight: 'The oracle guides, but you decide.\nYou are not asking for a prediction — you are asking for perspective.',
+    symbol: '✦',
+    title: 'Your Hexagram\nPersonality',
+    subtitle: 'Discover your archetype — like MBTI, but ancient',
+    body: 'Every question you ask reveals something about you. After just 3 readings, the oracle identifies your dominant archetype: Are you The Visionary (☰), The Nurturer (☷), or The Awakener (☳)?',
+    highlight: 'Share your hexagram personality and let the oracle speak about who you truly are.',
+  },
+  {
+    symbol: '◈',
+    title: 'Your First Reading\nIs Free',
+    subtitle: 'No card needed. Cast your first hexagram now.',
+    body: 'Hold a genuine question in your mind — something you truly care about. The coins will fall, and the oracle will reflect what you need to hear right now.',
+    highlight: 'The oracle guides, but you decide. You are not asking for a prediction — you are asking for perspective.',
+    cta: 'Begin — Cast Your First Oracle',
   },
 ];
 
@@ -55,22 +78,22 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   );
 
   const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    const idx = Math.round(e.nativeEvent.contentOffset.x / W);
     setCurrentSlide(idx);
   };
 
   const goNext = () => {
-    if (currentSlide < SLIDES.length - 1) {
-      const next = currentSlide + 1;
-      scrollRef.current?.scrollTo({ x: next * SCREEN_WIDTH, animated: true });
-      setCurrentSlide(next);
-    }
+    const next = currentSlide + 1;
+    scrollRef.current?.scrollTo({ x: next * W, animated: true });
+    setCurrentSlide(next);
   };
 
   const handleFinish = async () => {
     await setOnboardingCompleted();
     onComplete();
   };
+
+  const isLast = currentSlide === SLIDES.length - 1;
 
   return (
     <View style={styles.root}>
@@ -82,26 +105,17 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         onScroll={handleScroll}
         onMomentumScrollEnd={handleMomentumEnd}
         scrollEventThrottle={16}
+        bounces={false}
       >
         {SLIDES.map((slide, idx) => (
-          <View key={idx} style={styles.slide}>
-            <View style={styles.slideContent}>
-              <Text style={styles.emoji}>{slide.emoji}</Text>
-              <Text style={styles.title}>{slide.title}</Text>
-              <Text style={styles.subtitle}>{slide.subtitle}</Text>
-              <Text style={styles.body}>{slide.body}</Text>
-              <View style={styles.highlightBox}>
-                <Text style={styles.highlight}>{slide.highlight}</Text>
-              </View>
-            </View>
-          </View>
+          <SlideView key={idx} slide={slide} index={idx} />
         ))}
       </ScrollView>
 
-      {/* Indicator */}
-      <View style={styles.indicatorRow}>
+      {/* Progress dots */}
+      <View style={styles.dotsRow}>
         {SLIDES.map((_, idx) => (
-          <View
+          <Animated.View
             key={idx}
             style={[
               styles.dot,
@@ -111,20 +125,21 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         ))}
       </View>
 
-      {/* Bottom */}
+      {/* CTA */}
       <View style={styles.bottom}>
-        {currentSlide < SLIDES.length - 1 ? (
-          <>
-            <TouchableOpacity style={styles.nextButton} onPress={goNext} activeOpacity={0.8}>
-              <Text style={styles.nextButtonText}>Continue</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleFinish} style={styles.skipButton}>
-              <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <TouchableOpacity style={styles.nextButton} onPress={handleFinish} activeOpacity={0.8}>
-            <Text style={styles.nextButtonText}>Begin Your Journey</Text>
+        <TouchableOpacity
+          style={[styles.primaryButton, isLast && styles.primaryButtonLast]}
+          onPress={isLast ? handleFinish : goNext}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.primaryButtonText}>
+            {isLast ? (SLIDES[SLIDES.length - 1].cta ?? 'Begin') : 'Continue'}
+          </Text>
+        </TouchableOpacity>
+
+        {!isLast && (
+          <TouchableOpacity onPress={handleFinish} style={styles.skipButton}>
+            <Text style={styles.skipText}>Skip intro</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -132,51 +147,110 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   );
 }
 
+function SlideView({ slide, index }: { slide: Slide; index: number }) {
+  const isPersonality = index === 2;
+
+  return (
+    <View style={styles.slide}>
+      <View style={styles.slideContent}>
+        {/* Symbol */}
+        {isPersonality ? (
+          <View style={styles.personalitySymbolRow}>
+            {['☰', '☷', '☳', '☵'].map((s) => (
+              <View key={s} style={styles.personalitySymbolChip}>
+                <Text style={styles.personalitySymbolText}>{s}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.symbolCircle}>
+            <Text style={styles.symbol}>{slide.symbol}</Text>
+          </View>
+        )}
+
+        <Text style={styles.title}>{slide.title}</Text>
+        <Text style={styles.subtitle}>{slide.subtitle}</Text>
+        <Text style={styles.body}>{slide.body}</Text>
+
+        <View style={styles.highlightBox}>
+          <Text style={styles.highlight}>{slide.highlight}</Text>
+          {slide.highlightAuthor && (
+            <Text style={styles.highlightAuthor}>{slide.highlightAuthor}</Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: BG,
-  },
-  slide: {
-    width: SCREEN_WIDTH,
-    flex: 1,
-  },
+  root: { flex: 1, backgroundColor: BG },
+
+  slide: { width: W, flex: 1 },
   slideContent: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 32,
     paddingTop: 60,
+    paddingBottom: 20,
   },
-  emoji: {
-    fontSize: 64,
-    color: GOLD,
-    marginBottom: 24,
+
+  symbolCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(201,168,76,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 28,
   },
+  symbol: { fontSize: 44, color: GOLD },
+
+  personalitySymbolRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 28,
+  },
+  personalitySymbolChip: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(201,168,76,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  personalitySymbolText: { fontSize: 26, color: GOLD },
+
   title: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '300',
-    color: '#E8C97A',
-    letterSpacing: 4,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#888',
+    color: LIGHT_GOLD,
     letterSpacing: 2,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 8,
+    lineHeight: 38,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#666',
+    letterSpacing: 1,
+    textAlign: 'center',
+    marginBottom: 20,
   },
   body: {
     fontSize: 15,
     color: '#d4c9a8',
-    lineHeight: 24,
+    lineHeight: 26,
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 28,
   },
   highlightBox: {
-    backgroundColor: 'rgba(201,168,76,0.06)',
+    backgroundColor: 'rgba(201,168,76,0.05)',
     borderLeftWidth: 2,
     borderLeftColor: GOLD,
     padding: 16,
@@ -188,12 +262,20 @@ const styles = StyleSheet.create({
     color: '#a89880',
     lineHeight: 20,
     fontStyle: 'italic',
+    marginBottom: 4,
   },
-  indicatorRow: {
+  highlightAuthor: {
+    fontSize: 11,
+    color: '#666',
+    letterSpacing: 0.5,
+    marginTop: 4,
+  },
+
+  dotsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 20,
+    paddingVertical: 16,
   },
   dot: {
     width: 8,
@@ -206,33 +288,30 @@ const styles = StyleSheet.create({
     width: 24,
     borderRadius: 4,
   },
+
   bottom: {
     paddingHorizontal: 32,
-    paddingBottom: 40,
+    paddingBottom: 44,
     alignItems: 'center',
     gap: 12,
   },
-  nextButton: {
+  primaryButton: {
     backgroundColor: GOLD,
     paddingVertical: 16,
-    paddingHorizontal: 48,
+    paddingHorizontal: 40,
     borderRadius: 8,
-    minWidth: 200,
+    width: '100%',
     alignItems: 'center',
   },
-  nextButtonText: {
+  primaryButtonLast: {
+    paddingVertical: 18,
+  },
+  primaryButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0A0A0F',
-    letterSpacing: 2,
-  },
-  skipButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-  },
-  skipText: {
-    fontSize: 12,
-    color: '#555',
+    color: BG,
     letterSpacing: 1,
   },
+  skipButton: { paddingVertical: 8, paddingHorizontal: 20 },
+  skipText: { fontSize: 12, color: '#444', letterSpacing: 1 },
 });

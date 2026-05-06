@@ -6,6 +6,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LearnScreen } from '../screens/LearnScreen';
 import { NatalChartScreen } from '../screens/NatalChartScreen';
+import { PersonalityScreen } from '../screens/PersonalityScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -73,6 +74,14 @@ function TabNavigator() {
         options={{
           tabBarLabel: 'Birth Chart',
           tabBarIcon: ({ focused }) => <TabIcon emoji="⭐" focused={focused} />,
+        }}
+      />
+      <Tab.Screen
+        name="Personality"
+        component={PersonalityScreen}
+        options={{
+          tabBarLabel: 'Archetype',
+          tabBarIcon: ({ focused }) => <TabIcon emoji="☯" focused={focused} />,
         }}
       />
     </Tab.Navigator>

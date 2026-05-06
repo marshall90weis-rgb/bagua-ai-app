@@ -7,10 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  Share,
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import type { ReadingState, PurchaseState, QuestionCategory, ReadingHistoryItem } from '../types';
 import { castHexagram, getHexagramById } from '../lib/hexagram';
 import { generateReading } from '../lib/api';
@@ -18,6 +20,7 @@ import { purchaseReading, restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
 import { saveReading } from '../lib/storage';
 import { captureAndShare } from '../lib/sharing';
+import { getShareTexts } from '../lib/shareText';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
 import { DailyQuoteBanner } from '../components/DailyQuoteBanner';
@@ -156,6 +159,7 @@ export function HomeScreen() {
         scrollRef.current?.scrollToEnd({ animated: false });
       },
       onDone: () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setReadingState((prev) => {
           const updated = {
             ...prev,
@@ -258,6 +262,12 @@ export function HomeScreen() {
   const handleShare = useCallback(async () => {
     await captureAndShare(shareCardRef);
   }, []);
+
+  const handleShareText = useCallback(async () => {
+    if (!readingState.primaryHexagram) return;
+    const { shareMessage } = getShareTexts(readingState.primaryHexagram);
+    await Share.share({ message: shareMessage });
+  }, [readingState.primaryHexagram]);
 
   const isActive = readingState.status === 'casting' || readingState.status === 'reading';
 
@@ -409,7 +419,14 @@ export function HomeScreen() {
         {readingState.status === 'done' && (
           <View style={styles.doneActions}>
             <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-              <Text style={styles.shareButtonText}>Share Your Oracle</Text>
+              <Text style={styles.shareButtonText}>
+                {readingState.primaryHexagram
+                  ? getShareTexts(readingState.primaryHexagram).buttonLabel
+                  : 'Share Your Oracle'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.shareTextButton} onPress={handleShareText}>
+              <Text style={styles.shareTextButtonText}>Share Quote ✦</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.againButton} onPress={handleReset}>
               <Text style={styles.againButtonText}>Cast Again</Text>
@@ -584,6 +601,21 @@ const styles = StyleSheet.create({
   shareButtonText: {
     fontSize: 15,
     fontWeight: '600',
+    color: GOLD,
+    letterSpacing: 2,
+  },
+  shareTextButton: {
+    backgroundColor: 'rgba(201,168,76,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.3)',
+    paddingVertical: 10,
+    paddingHorizontal: 28,
+    borderRadius: 8,
+    minWidth: 200,
+    alignItems: 'center',
+  },
+  shareTextButtonText: {
+    fontSize: 13,
     color: GOLD,
     letterSpacing: 2,
   },
