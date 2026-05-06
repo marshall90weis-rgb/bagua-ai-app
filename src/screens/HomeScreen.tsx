@@ -194,7 +194,12 @@ export function HomeScreen() {
           }));
         }
       },
-    }, reading);
+    }, {
+      primaryHexagram: primary,
+      resultHexagram: result ?? null,
+      changingLines: reading.changingLines,
+      mockReading: reading,
+    });
   }, [purchaseState.hasPaidToken, purchaseState.paidToken, saveToHistory]);
 
   const handleQuotaExceeded = useCallback(() => {

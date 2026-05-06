@@ -7,7 +7,30 @@ const KEYS = {
   ONBOARDING: '@iching_onboarding',
   DAILY_ORACLE: '@iching_daily_oracle',
   NATAL_DATA: '@iching_natal',
+  DEVICE_ID: '@iching_device_id',
 } as const;
+
+// Stable device ID for quota tracking (no auth required).
+// Generated once on first launch and persisted forever.
+export async function getOrCreateDeviceId(): Promise<string> {
+  try {
+    const stored = await AsyncStorage.getItem(KEYS.DEVICE_ID);
+    if (stored) return stored;
+  } catch {
+    // fall through to generate
+  }
+  // Simple UUID v4-ish without crypto dependency
+  const id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+  try {
+    await AsyncStorage.setItem(KEYS.DEVICE_ID, id);
+  } catch {
+    // non-fatal
+  }
+  return id;
+}
 
 // Onboarding
 export async function getOnboardingStatus(): Promise<OnboardingStatus> {
