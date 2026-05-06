@@ -18,18 +18,22 @@ import { castHexagram, getHexagramById } from '../lib/hexagram';
 import { generateReading } from '../lib/api';
 import { purchaseReading, restorePurchases } from '../lib/purchases';
 import { getDailyQuote } from '../lib/dailyQuotes';
+import { getDailyOracle } from '../lib/dailyOracle';
 import { saveReading } from '../lib/storage';
 import { captureAndShare } from '../lib/sharing';
 import { getShareTexts } from '../lib/shareText';
 import { HexagramDisplay } from '../components/HexagramDisplay';
 import { CastButton } from '../components/CastButton';
 import { DailyQuoteBanner } from '../components/DailyQuoteBanner';
+import { DailyOracleCard } from '../components/DailyOracleCard';
 import { CoinAnimation } from '../components/CoinAnimation';
 import { QuestionGuide, getExampleForCategory } from '../components/QuestionGuide';
 import { ShareCard } from '../components/ShareCard';
 import { StreakBadge } from '../components/StreakBadge';
 import { InviteDashboard } from '../components/InviteDashboard';
 import type { View as RNView } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 
 const GOLD = '#C9A84C';
 const LIGHT_GOLD = '#E8C97A';
@@ -57,9 +61,11 @@ export function HomeScreen() {
 
   const scrollRef = useRef<ScrollView>(null);
   const shareCardRef = useRef<RNView>(null);
+  const dailyOracleCardRef = useRef<RNView>(null);
   const interpretRef = useRef('');
   const [displayedInterpret, setDisplayedInterpret] = useState('');
   const dailyQuote = getDailyQuote();
+  const dailyOracle = getDailyOracle();
   const currentQuestionRef = useRef('');
 
   const flushInterpretation = useCallback(() => {
@@ -259,6 +265,21 @@ export function HomeScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, []);
 
+  const handleShareDailyOracle = useCallback(async () => {
+    if (!dailyOracleCardRef.current) return;
+    try {
+      const uri = await captureRef(dailyOracleCardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: "Today's Oracle" });
+      }
+    } catch {
+      await Share.share({
+        message: `今日卦象 · ${dailyOracle.hexagram.name_zh}\n\n「${dailyOracle.hexagram.xiang_zhuan}」\n\n#易经 #IIChing`,
+      });
+    }
+  }, [dailyOracle]);
+
   const handleShare = useCallback(async () => {
     await captureAndShare(shareCardRef);
   }, []);
@@ -311,6 +332,28 @@ export function HomeScreen() {
 
         {/* 每日名言 */}
         <DailyQuoteBanner quote={dailyQuote} />
+
+        {/* 每日卦象 — 仅在 idle/error 状态显示 */}
+        {(readingState.status === 'idle' || readingState.status === 'error') && (
+          <>
+            <DailyOracleCard ref={dailyOracleCardRef} oracle={dailyOracle} />
+            <View style={styles.dailyOracleSection}>
+              <View style={styles.dailyOracleLeft}>
+                <Text style={styles.dailyOracleTag}>TODAY'S ORACLE</Text>
+                <Text style={styles.dailyOracleSymbol}>{dailyOracle.hexagram.symbol}</Text>
+                <Text style={styles.dailyOracleName}>
+                  {dailyOracle.hexagram.name_zh} · {dailyOracle.hexagram.name_en}
+                </Text>
+                <Text style={styles.dailyOracleWisdom} numberOfLines={2}>
+                  「{dailyOracle.hexagram.xiang_zhuan}」
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.dailyOracleShareBtn} onPress={handleShareDailyOracle}>
+                <Text style={styles.dailyOracleShareText}>Share ↗</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
 
         {/* 问题分类引导 */}
         {showGuide &&
@@ -430,6 +473,9 @@ export function HomeScreen() {
             </TouchableOpacity>
             <TouchableOpacity style={styles.againButton} onPress={handleReset}>
               <Text style={styles.againButtonText}>Cast Again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.duelButton} onPress={() => {/* navigate handled by tab */}}>
+              <Text style={styles.duelButtonText}>⚔ Challenge a Friend</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
               <Text style={styles.restoreButtonText}>Restore Purchases</Text>
@@ -632,6 +678,70 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0A0A0F',
     letterSpacing: 3,
+  },
+  duelButton: {
+    backgroundColor: 'rgba(201,168,76,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.25)',
+    paddingVertical: 11,
+    paddingHorizontal: 28,
+    borderRadius: 8,
+    minWidth: 200,
+    alignItems: 'center',
+  },
+  duelButtonText: {
+    fontSize: 13,
+    color: GOLD,
+    letterSpacing: 1,
+  },
+  dailyOracleSection: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(201,168,76,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.15)',
+    borderRadius: 12,
+    padding: 14,
+    gap: 12,
+  },
+  dailyOracleLeft: { flex: 1 },
+  dailyOracleTag: {
+    fontSize: 9,
+    color: '#555',
+    letterSpacing: 2,
+    marginBottom: 4,
+  },
+  dailyOracleSymbol: {
+    fontSize: 28,
+    color: GOLD,
+    marginBottom: 2,
+  },
+  dailyOracleName: {
+    fontSize: 13,
+    color: LIGHT_GOLD,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  dailyOracleWisdom: {
+    fontSize: 11,
+    color: '#a89880',
+    lineHeight: 17,
+    fontStyle: 'italic',
+  },
+  dailyOracleShareBtn: {
+    backgroundColor: 'rgba(201,168,76,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.3)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  dailyOracleShareText: {
+    fontSize: 12,
+    color: GOLD,
+    letterSpacing: 1,
   },
   restoreButton: {
     paddingVertical: 8,

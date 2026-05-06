@@ -18,10 +18,11 @@ export function buildInviteLink(referralCode: string): string {
 }
 
 /**
- * 生成分享卦象链接
+ * 生成对比问卦挑战链接（question + 发起者的卦象 ID 编入 URL）
  */
-export function buildShareReadingLink(hexagramId: number): string {
-  return `${DEEP_LINK_CONFIG.baseURL}/share?h=${hexagramId}`;
+export function buildCompareLink(question: string, hexagramId: number): string {
+  const q = encodeURIComponent(question);
+  return `${DEEP_LINK_CONFIG.baseURL}/compare?q=${q}&h=${hexagramId}`;
 }
 
 /**
@@ -72,9 +73,13 @@ export function parseDeepLink(url: string): DeepLinkAction | null {
   }
 
   if (path === 'daily') {
+    return { type: 'daily_oracle', payload: {} };
+  }
+
+  if (path === 'compare' && params.has('q') && params.has('h')) {
     return {
-      type: 'daily_oracle',
-      payload: {},
+      type: 'compare',
+      payload: { q: params.get('q')!, h: params.get('h')! },
     };
   }
 

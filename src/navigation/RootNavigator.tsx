@@ -7,6 +7,7 @@ import { HistoryScreen } from '../screens/HistoryScreen';
 import { LearnScreen } from '../screens/LearnScreen';
 import { NatalChartScreen } from '../screens/NatalChartScreen';
 import { PersonalityScreen } from '../screens/PersonalityScreen';
+import { CompareScreen } from '../screens/CompareScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -74,6 +75,14 @@ function TabNavigator() {
         options={{
           tabBarLabel: 'Birth Chart',
           tabBarIcon: ({ focused }) => <TabIcon emoji="⭐" focused={focused} />,
+        }}
+      />
+      <Tab.Screen
+        name="Compare"
+        component={CompareScreen}
+        options={{
+          tabBarLabel: 'Duel',
+          tabBarIcon: ({ focused }) => <TabIcon emoji="⚔" focused={focused} />,
         }}
       />
       <Tab.Screen

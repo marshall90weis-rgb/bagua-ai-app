@@ -138,6 +138,6 @@ export interface ReferralStats {
 // Deep Link 处理
 
 export interface DeepLinkAction {
-  type: 'invite' | 'share' | 'daily_oracle';
+  type: 'invite' | 'share' | 'daily_oracle' | 'compare';
   payload: Record<string, string>;
 }
