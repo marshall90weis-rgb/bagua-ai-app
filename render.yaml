@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: bagua-ai-server
+    runtime: node
+    rootDir: server
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: DEEPSEEK_API_KEY
+        sync: false          # 在 Render 控制台手动填入，不提交到 git
+      - key: DAILY_FREE_QUOTA
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: ""            # 上线后改为你的域名
+      - key: PAYMENT_SECRET
+        generateValue: true  # Render 自动生成随机值
