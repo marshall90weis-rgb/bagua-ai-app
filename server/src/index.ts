@@ -11,7 +11,7 @@ const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const rawOrigins = process.env.ALLOWED_ORIGINS ?? '';
 const allowedOrigins = rawOrigins
   .split(',')
-  .map((s) => s.trim())
+  .map((s: string) => s.trim())
   .filter(Boolean);
 
 app.use(
